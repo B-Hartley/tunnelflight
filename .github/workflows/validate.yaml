@@ -57,10 +57,21 @@ jobs:
         run: bandit -q -r custom_components/tunnelflight
       - name: Regression tests with branch coverage
         run: pytest --cov --cov-report=term-missing --cov-report=json:coverage.json
-      - name: Require complete config-flow coverage
-        run: python -m coverage report --include='*/config_flow.py' --fail-under=100
+      - name: Require per-module coverage and complete flows and diagnostics
+        run: python scripts/check_coverage.py
       - name: Check release files, translations, changelog and source commit
         run: python scripts/check_release.py
+
+  powershell:
+    name: PowerShell diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Exercise the diagnostic helper with offline responses
+        run: pwsh -NoLogo -NoProfile -NonInteractive -File tests/powershell/Test-TunnelflightAPI.Tests.ps1
 
   metadata:
     name: HACS and hassfest

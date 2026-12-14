@@ -91,15 +91,15 @@ rules:
     status: done
     comment: Password-only reauth verifies pinned identity and preserves the entry and entity IDs.
   test-coverage:
-    status: todo
-    comment: Broad regression suite exists; Silver requires more than 95 percent coverage in every module.
+    status: done
+    comment: CI requires more than 95 percent combined statement and branch coverage in every integration module on minimum/current HA; config flow and diagnostics require 100 percent.
   # Gold
   devices:
     status: done
     comment: One account device with stable entry identifier, manufacturer and model.
   diagnostics:
-    status: todo
-    comment: Add a minimal redacted diagnostics platform with tests.
+    status: done
+    comment: Strict allowlist of local health metadata and aggregate entity counts; tests inspect the entire HA diagnostics download for private data, with 100 percent coverage and no provider requests.
   discovery:
     status: exempt
     comment: IBA is a credential-based cloud account with no discovery mechanism.

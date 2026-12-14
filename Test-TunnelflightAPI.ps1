@@ -63,6 +63,10 @@ function Invoke-ApiCheck {
         UseBasicParsing = $true
         ErrorAction = "Stop"
     }
+    # PowerShell 7.4 split connection timeouts from stalled response reads.
+    if ($PSVersionTable.PSVersion -ge [version]"7.4") {
+        $request["OperationTimeoutSeconds"] = 15
+    }
     if ($Method -eq "POST") {
         $request["Body"] = $Body
         $request["ContentType"] = "application/json"
@@ -84,7 +88,16 @@ function Invoke-ApiCheck {
         return $null
     }
     try {
-        $data = $response.Content | ConvertFrom-Json -ErrorAction Stop
+        $items = @($response.Content | ConvertFrom-Json -ErrorAction Stop)
+        if ($response.Content.TrimStart().StartsWith("[")) {
+            $data = $items
+        }
+        elseif ($items.Count -gt 0) {
+            $data = $items[0]
+        }
+        else {
+            $data = $null
+        }
     }
     catch {
         Write-Summary "$Operation failed: HTTP status=$status; invalid JSON."

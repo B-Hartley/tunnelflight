@@ -198,7 +198,13 @@ Credentials are stored in Home Assistant's config entry and included in Home Ass
 
 Some account attributes, including your name, email and member ID when provided, appear in Home Assistant state. They can therefore be visible to Home Assistant users and stored by Recorder. Consider which entities you expose to other applications.
 
-`Test-TunnelflightAPI.ps1` is an optional developer diagnostic script. It prompts for credentials and writes only operation/status/shape/count summaries. It does not submit logbook entries or dump response bodies. It has not been executed in the Linux test environment because PowerShell is unavailable.
+### Download diagnostics
+
+From **Settings → Devices & services → IBA Tunnelflight**, open the affected account's menu and choose **Download diagnostics**. The download includes Home Assistant's integration/version metadata and a small set of local health details: whether the entry is loaded, whether a snapshot is available, whether the last update succeeded, the polling interval, and registered/disabled entity counts. It remains available when the account has failed to load.
+
+The integration builds its JSON content from an explicit allowlist. That content excludes credentials, tokens, cookies, IBA account identifiers and names, provider responses, flight history and exception messages. Downloading it does not contact IBA. Tests check the complete Home Assistant JSON response, including its surrounding metadata, for private test values.
+
+`Test-TunnelflightAPI.ps1` is an optional developer diagnostic script. It prompts securely for the password and writes only operation/status/shape/count summaries. It does not submit logbook entries or dump response bodies. It refuses redirects and an existing output file. Offline tests execute the real script with synthetic responses, including authentication variants, malformed data and sanitized failures.
 
 ## Remove the integration
 
@@ -210,7 +216,7 @@ Removing the integration does not delete your IBA account or its logbook. Histor
 
 ## Development and quality
 
-The [quality scale file](custom_components/tunnelflight/quality_scale.yaml) records evidence and outstanding work against Home Assistant's current [integration quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). Bronze is the target. This is a self-assessment of a custom integration, not an official Home Assistant tier award.
+The [quality scale file](custom_components/tunnelflight/quality_scale.yaml) records evidence and outstanding work against Home Assistant's current [integration quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). Every applicable Bronze and Silver rule has implementation and test evidence, with explicit reasons for exemptions. This is a self-assessment of a custom integration, not an official Home Assistant tier award. Provider validation before release is tracked in the [changelog](CHANGELOG.md#before-release).
 
 Use Python 3.14 and an isolated virtual environment:
 
@@ -218,6 +224,7 @@ Use Python 3.14 and an isolated virtual environment:
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements-test.txt
 .venv/bin/pytest --cov --cov-report=term-missing --cov-report=json:coverage.json
+.venv/bin/python scripts/check_coverage.py
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
 .venv/bin/bandit -q -r custom_components/tunnelflight
@@ -225,7 +232,15 @@ python -m venv .venv
 
 For the minimum supported version, use a **separate** environment with `requirements-test-minimum.txt`. Current HA uses the official `pytest-homeassistant` package; the 2026.10.4 environment uses the earlier community harness. Do not install both harnesses in one environment.
 
-CI validates both Home Assistant versions, full config-flow coverage, syntax, formatting, static security checks, HACS and hassfest. Sockets are disabled by default; API tests allow loopback connections to local servers to reproduce credential and write-safety failures. See [CHANGELOG.md](CHANGELOG.md) for release changes and [audit tracker #24](https://github.com/B-Hartley/tunnelflight/issues/24) for the remediation plan.
+CI validates both Home Assistant versions, syntax, formatting, static security checks, HACS and hassfest. The coverage gate requires more than 95% combined statement and branch coverage in **each integration module**, and 100% for config flow and diagnostics; a new untested module fails the gate. Sockets are disabled by default; API tests allow loopback connections to local servers to reproduce credential and write-safety failures.
+
+A separate CI job executes the optional diagnostic script in PowerShell, with all web requests replaced by offline fixtures. Run it locally with:
+
+```sh
+pwsh -NoLogo -NoProfile -NonInteractive -File tests/powershell/Test-TunnelflightAPI.Tests.ps1
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for release changes and [audit tracker #24](https://github.com/B-Hartley/tunnelflight/issues/24) for the remediation plan.
 
 ## License
 

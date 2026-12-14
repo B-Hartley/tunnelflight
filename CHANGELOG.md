@@ -10,6 +10,7 @@
 - Require exact account selection for writes with multiple configured accounts.
 - Enforce Home Assistant control permission for the selected account before writing to IBA.
 - Remove raw provider logging, secure the optional PowerShell diagnostics and remove its generated log.
+- Execute the PowerShell helper in offline CI; preserve JSON array counts and set explicit connection/read timeouts on current PowerShell.
 - Preserve cookie-only authentication and supported token/header variants from the 1.4.1 fix.
 
 ### Home Assistant integration
@@ -23,15 +24,17 @@
 - Remove the deprecated config-flow connection-class declaration.
 - Document the minimum supported Home Assistant version as 2026.10.4.
 - Add English translations, a complete quality-scale self-assessment and consolidated documentation.
-- Test minimum/current HA releases with matching harnesses; require complete config-flow coverage in CI.
+- Add privacy-safe downloadable diagnostics with local health metadata only, including failed-entry support.
+- Test minimum/current HA releases with matching harnesses; require more than 95% coverage per integration module and complete config-flow/diagnostics coverage in CI.
 - Pin CI action revisions, limit workflow permissions and validate release tag/version consistency.
 
 ### Before release
 
+The remaining provider compatibility checks are tracked in [issue #27](https://github.com/B-Hartley/tunnelflight/issues/27).
+
 - Review the pull request and its CI results.
 - Confirm read-only login/profile/skills behaviour against a real IBA account.
 - During an intended real flight submission, compare a sanitised successful write response with the documented parser contract. Do not create a dummy logbook entry just for a test.
-- Execute the optional diagnostic script on a supported PowerShell installation if it is to be included in release validation.
 
 ## 1.4.1 — Existing unreleased main-branch change
 

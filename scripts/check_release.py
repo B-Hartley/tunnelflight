@@ -20,6 +20,7 @@ def main() -> None:
         "config_flow.py",
         "const.py",
         "coordinator.py",
+        "diagnostics.py",
         "entity.py",
         "manifest.json",
         "quality_scale.yaml",
