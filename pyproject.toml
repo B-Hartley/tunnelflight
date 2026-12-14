@@ -1,0 +1,24 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-p no:respx --strict-markers --strict-config --disable-socket --allow-unix-socket --timeout=30"
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["custom_components.tunnelflight"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components.tunnelflight"]

@@ -1,73 +1,131 @@
-# Define services for tunnelflight integration
 log_flight_time:
-  name: Log Flight Time
-  description: Add a new flight time entry to your Tunnelflight logbook
+  name: Log flight time
+  description: >-
+    Add a flight to an IBA logbook. Select an account when multiple accounts are
+    configured. A Home Assistant user must be an administrator or have control
+    permission for an entity belonging to the selected account. A confirmed
+    submission remains successful if the following data
+    refresh fails; do not submit the same flight again. Returns the submission and
+    refresh status when response data is requested, otherwise creates a notification.
   fields:
+    config_entry_id:
+      name: Account
+      description: The configured IBA account whose logbook should receive the flight.
+      selector:
+        config_entry:
+          integration: tunnelflight
+    username:
+      name: Username
+      description: >-
+        An exact account username, ignoring case and surrounding spaces. When also
+        selecting an account, both selectors must identify the same account.
+      advanced: true
+      selector:
+        text:
     tunnel_id:
       name: Tunnel ID
-      description: The ID of the tunnel where you flew
+      description: The tunnel identifier returned by the find tunnels action.
       required: true
       example: 248
       selector:
         number:
           min: 1
+          step: 1
           mode: box
     time:
-      name: Flight Time
-      description: Flight time in minutes (1-120)
+      name: Flight time
+      description: A whole number of minutes from 1 to 120.
       required: true
       selector:
         number:
           min: 1
           max: 120
-          unit_of_measurement: min
-          mode: slider
           step: 1
+          unit_of_measurement: min
+          mode: box
     comment:
       name: Comment
-      description: Optional comment for the entry
-      required: false
-      example: "Great session with Coach Mark"
+      description: An optional comment to save in the IBA logbook.
       selector:
         text:
     entry_date:
-      name: Entry Date
-      description: The date of the flight (defaults to current time)
-      required: false
-      example: "2023-08-15 14:00:00"
+      name: Entry date
+      description: >-
+        When the flight took place, defaulting to now. A date and time without a UTC
+        offset uses the Home Assistant time zone.
       selector:
         datetime:
-    username:
-      name: Username
-      description: Specific IBA account username to log time for (required when multiple accounts are configured)
-      required: false
-      example: "your.iba.username"
-      selector:
-        text:
 
 find_tunnels:
-  name: Find Tunnels
-  description: Search for wind tunnels by name, city, or country
+  name: Find tunnels
+  description: >-
+    Search the shared tunnel catalog by name, city, and country. Returns matching
+    tunnels when response data is requested, otherwise creates a notification.
+    Uses the first loaded account when no account is selected.
   fields:
     search_term:
-      name: Search Term
-      description: Search term to look for in tunnel name or city
-      required: false
-      example: "basingstoke"
+      name: Search term
+      description: Text to find in a tunnel name or city, ignoring case.
+      example: basingstoke
       selector:
         text:
     country:
       name: Country
-      description: Filter results by country
-      required: false
-      example: "united kingdom"
+      description: Text to find in a country name, ignoring case.
+      example: united kingdom
+      selector:
+        text:
+    config_entry_id:
+      name: Account
+      description: An optional account to use to read the shared catalog.
+      advanced: true
+      selector:
+        config_entry:
+          integration: tunnelflight
+    username:
+      name: Username
+      description: An exact account username, ignoring case and surrounding spaces.
+      advanced: true
       selector:
         text:
 
 list_countries:
-  name: List Countries
-  description: List all countries that have wind tunnels
+  name: List countries
+  description: >-
+    List countries in the shared tunnel catalog. Returns countries when response
+    data is requested, otherwise creates a notification. Uses the first loaded
+    account when no account is selected.
+  fields:
+    config_entry_id:
+      name: Account
+      description: An optional account to use to read the shared catalog.
+      advanced: true
+      selector:
+        config_entry:
+          integration: tunnelflight
+    username:
+      name: Username
+      description: An exact account username, ignoring case and surrounding spaces.
+      advanced: true
+      selector:
+        text:
 
 refresh_data:
-  name: Refresh Data
-  description: Force a refresh of all data from the Tunnelflight API
+  name: Refresh data
+  description: >-
+    Refresh one selected account or all configured accounts when no account is
+    selected. Response data reports success or failure for each account. Without
+    response data, any failed refresh raises an action error.
+  fields:
+    config_entry_id:
+      name: Account
+      description: An optional account to refresh.
+      selector:
+        config_entry:
+          integration: tunnelflight
+    username:
+      name: Username
+      description: An exact account username, ignoring case and surrounding spaces.
+      advanced: true
+      selector:
+        text:

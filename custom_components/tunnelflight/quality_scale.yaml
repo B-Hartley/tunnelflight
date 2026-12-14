@@ -1,0 +1,169 @@
+# Evidence-based self-assessment for this custom integration.
+# Official tier recognition is a separate Home Assistant review.
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: Registered once in async_setup; tests/test_services.py checks zero-account and multi-account behavior.
+  appropriate-polling:
+    status: done
+    comment: One account snapshot every six hours, plus an explicit action and confirmed-write refresh.
+  brands:
+    status: done
+    comment: Icon and high-resolution icon exist in home-assistant/brands/custom_integrations/tunnelflight.
+  common-modules:
+    status: done
+    comment: Coordinator and shared entity are in coordinator.py and entity.py.
+  config-flow:
+    status: done
+    comment: UI setup validates credentials; fields have data_description and presentation uses HA entry naming.
+  config-flow-test-coverage:
+    status: done
+    comment: CI requires 100 percent config_flow.py statement and branch coverage, including error recovery and reauth.
+  dependency-transparency:
+    status: exempt
+    comment: No integration-specific PyPI requirements; the inline async client uses HA-provided aiohttp.
+  docs-actions:
+    status: done
+    comment: README documents all four actions, account selectors, response data and write ambiguity.
+  docs-conditions:
+    status: exempt
+    comment: No custom condition platform; README explains use of standard entity conditions.
+  docs-high-level-description:
+    status: done
+    comment: README describes the IBA service, supported data and independent project ownership.
+  docs-installation-instructions:
+    status: done
+    comment: README gives HACS/manual steps, minimum HA version and account prerequisites.
+  docs-removal-instructions:
+    status: done
+    comment: README explains account and integration removal and what remains in IBA/history/backups.
+  docs-triggers:
+    status: exempt
+    comment: No custom trigger platform; README includes a standard numeric-state trigger example.
+  entity-event-setup:
+    status: done
+    comment: CoordinatorEntity owns subscriptions; the discovery listener is registered with entry cleanup and tested on unload.
+  entity-unique-id:
+    status: done
+    comment: Stable account and category IDs; migration tests preserve existing registry identities.
+  has-entity-name:
+    status: done
+    comment: The shared entity sets has_entity_name; main account sensor has name None.
+  runtime-data:
+    status: done
+    comment: Typed ConfigEntry.runtime_data owns the coordinator and single API client.
+  test-before-configure:
+    status: done
+    comment: A verified profile and validated snapshot are required before config-entry creation; explicitly unavailable optional skills do not block setup.
+  test-before-setup:
+    status: done
+    comment: async_config_entry_first_refresh precedes platform setup; auth and retry failures are tested.
+  unique-config-entry:
+    status: done
+    comment: Canonical username and verified member identity reject duplicates; configured identities are rechecked after validation. Legacy entries gain a member ID on first successful load.
+  # Silver
+  action-exceptions:
+    status: done
+    comment: Typed ServiceValidationError/HomeAssistantError and truthful optional responses; regression-tested.
+  config-entry-unloading:
+    status: done
+    comment: Both platforms and entry listeners unload; account sessions detach on unload/shutdown without closing HA transport.
+  docs-configuration-parameters:
+    status: exempt
+    comment: No integration-specific options; README explains use of HA entry/device naming.
+  docs-installation-parameters:
+    status: done
+    comment: Username and password, normalization, validation and credential storage are documented.
+  entity-unavailable:
+    status: done
+    comment: Coordinator failure makes all entities unavailable; optional HTTP 422 Payment required responses make only the affected skills entities unavailable.
+  integration-owner:
+    status: done
+    comment: B-Hartley is listed in the manifest and README.
+  log-when-unavailable:
+    status: done
+    comment: DataUpdateCoordinator reports availability transitions; membership-restricted section degradation/recovery is logged at information level only on transition, without account identifiers.
+  parallel-updates:
+    status: done
+    comment: Both platforms declare PARALLEL_UPDATES = 0 for coordinator-owned polling.
+  reauthentication-flow:
+    status: done
+    comment: Password-only reauth verifies pinned identity and preserves the entry and entity IDs.
+  test-coverage:
+    status: done
+    comment: CI requires more than 95 percent combined statement and branch coverage in every integration module on minimum/current HA; config flow and diagnostics require 100 percent.
+  # Gold
+  devices:
+    status: done
+    comment: One account device with stable entry identifier, manufacturer and model.
+  diagnostics:
+    status: done
+    comment: Strict allowlist of local health metadata and aggregate entity counts; tests inspect the entire HA diagnostics download for private data, with 100 percent coverage and no provider requests.
+  discovery:
+    status: exempt
+    comment: IBA is a credential-based cloud account with no discovery mechanism.
+  discovery-update-info:
+    status: exempt
+    comment: No discovery mechanism or user-configurable network address.
+  docs-data-update:
+    status: done
+    comment: README documents six-hour polling, manual/post-write refresh and unavailable states.
+  docs-examples:
+    status: done
+    comment: README includes action-response and expiry-notification examples.
+  docs-known-limitations:
+    status: done
+    comment: README documents provider response uncertainty, no interactive 2FA, rate/timeout failures and legacy aliases.
+  docs-supported-devices:
+    status: done
+    comment: README identifies IBA cloud accounts and API authentication prerequisites.
+  docs-supported-functions:
+    status: done
+    comment: README lists all entities and actions.
+  docs-troubleshooting:
+    status: done
+    comment: README includes connection, authentication, unavailable data, account selection and uncertain-write remedies.
+  docs-use-cases:
+    status: done
+    comment: Membership reminders, viewing flight progress, tunnel lookup and manual flight recording are documented.
+  dynamic-devices:
+    status: exempt
+    comment: A config entry represents one account device; new skill categories are added as entities automatically.
+  entity-category:
+    status: exempt
+    comment: The exposed entities are primary account information rather than device configuration or diagnostics.
+  entity-device-class:
+    status: done
+    comment: Native date and duration classes are used; account statuses no longer misuse connectivity.
+  entity-disabled-by-default:
+    status: done
+    comment: Optional detailed skill-category entities default to disabled.
+  entity-translations:
+    status: done
+    comment: Fixed names and states plus dynamic category names use translation keys and category placeholders; the HA registry and state are tested.
+  exception-translations:
+    status: done
+    comment: Actions, configuration flow and coordinator authentication/update errors use translation keys, including first-refresh failures.
+  icon-translations:
+    status: done
+    comment: All custom icons are defined in icons.json by entity translation key; native date and duration use device-class icons.
+  reconfiguration-flow:
+    status: exempt
+    comment: The only mutable connection parameter is the password, handled by reauthentication; usernames identify separate accounts.
+  repair-issues:
+    status: todo
+    comment: Reauthentication is supported; assess a user-facing migration repair before eventually removing legacy aliases.
+  stale-devices:
+    status: exempt
+    comment: Exactly one device belongs to each user-managed account entry; entry removal handles its lifecycle.
+  # Platinum
+  async-dependency:
+    status: done
+    comment: The inline API uses asyncio/aiohttp with bounded I/O and cancellation propagation.
+  inject-websession:
+    status: done
+    comment: HA injects an isolated per-account ClientSession; the API never creates or closes its own transport.
+  strict-typing:
+    status: todo
+    comment: Add a strict type-checking gate and replace remaining untyped provider payload dictionaries.
