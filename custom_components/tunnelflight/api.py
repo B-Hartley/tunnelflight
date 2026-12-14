@@ -531,7 +531,9 @@ class TunnelflightApi:
                     "dynamicPending",
                     "formationPending",
                 }:
-                    raise InvalidResponse("IBA returned an unrecognized skills response")
+                    raise InvalidResponse(
+                        "IBA returned an unrecognized skills response"
+                    )
             except _PaymentRequired:
                 skills = None
 
