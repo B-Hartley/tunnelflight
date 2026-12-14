@@ -1,82 +1,232 @@
-# IBA Tunnelflight Integration for Home Assistant
+# IBA Tunnelflight for Home Assistant
 
-This integration connects to the [International Bodyflight Association](https://www.tunnelflight.com/) (IBA) Tunnelflight platform to provide information about your wind tunnel flying status, skills, and flight time.
+Connect your [International Bodyflight Association](https://www.tunnelflight.com/) account to Home Assistant to see membership status, flying currency, flight time and skills. You can also search the IBA tunnel catalogue and add a flight to your IBA logbook.
 
-## Features
+This is an independent custom integration, maintained by [B-Hartley](https://github.com/B-Hartley). It is not affiliated with IBA. Home Assistant **2026.10.4 or newer** is required. The development test matrix covers 2026.10.4 and 2026.12.2.
 
-- Track your IBA membership status and currency
-- Monitor your Static, Dynamic, and Formation flying skill levels
-- View detailed information about your completed skills
-- Log flight time directly to your IBA logbook
-- Search the global database of wind tunnels
+## Install and connect an account
 
-## Installation
+You need an IBA account that can sign in through the IBA username/password API and an internet connection to `https://api.tunnelflight.com`. Interactive two-factor challenges are not supported by this integration.
 
-### HACS (Recommended)
+### HACS
 
-1. Open HACS
-2. Go to "Integrations"
-3. Click the "+" button
-4. Search for "IBA Tunnelflight"
-5. Click "Install"
-6. Restart Home Assistant
+1. Open HACS. If IBA Tunnelflight is not listed, open **Custom repositories**, add `https://github.com/B-Hartley/tunnelflight`, and choose **Integration**.
+2. Open IBA Tunnelflight and download the release.
+3. Restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration → IBA Tunnelflight**.
+5. Enter your IBA username and password.
 
-### Manual Installation
+For manual installation, download a release from [GitHub Releases](https://github.com/B-Hartley/tunnelflight/releases), copy the complete `custom_components/tunnelflight` directory into your Home Assistant configuration directory, restart, and follow steps 4–5. Copy the entire directory, including `translations`; individual file updates can leave incompatible code behind.
 
-1. Download the latest release
-2. Extract the folder `tunnelflight` to `<config>/custom_components/`
-3. Restart Home Assistant
+| Setup field | Meaning |
+| --- | --- |
+| Username | Your IBA website username. New entries ignore case and surrounding whitespace. |
+| Password | Your IBA account password. It is stored in Home Assistant's configuration. |
 
-## Configuration
+The setup checks the account and retrieves a complete snapshot before creating it. The verified IBA member ID prevents a second login alias from creating the same account twice. Repeat setup for another person's account. Use Home Assistant's entry/device naming controls to change its display name; there are no integration-specific options.
 
-Add the integration via the Home Assistant UI:
+If the password changes or IBA rejects a saved login, use the **reauthentication prompt** shown by Home Assistant for the affected account. The reauthentication flow asks only for its password and preserves the existing entry, entity IDs and customisations. It refuses a different member identity. There is no separate reconfiguration flow for changing to a different account; add that account separately.
 
-1. Go to Settings → Devices & Services
-2. Click "Add Integration"
-3. Search for "IBA Tunnelflight"
-4. Enter your IBA username and password
+## Entities and updates
 
-## Services
+One device represents each IBA account. Actual entity IDs depend on Home Assistant's registry and your customisations; select them from the device page instead of assuming a fixed name.
 
-The integration provides several services:
+| Entity | Value and useful attributes |
+| --- | --- |
+| Membership | Provider membership state; account, role, home tunnel and currency attributes where supplied. |
+| Payment status | Binary active/inactive state; expiry date and days remaining when known. |
+| Flyer currency | Binary current/not current state; expiry date and days remaining when known. |
+| Total flight time | Numeric duration in minutes, with total minutes and decimal hours attributes. |
+| Last flight | Native date, displayed using Home Assistant's date handling. |
+| Static, dynamic and formation levels | Numeric level when known; provider level/pending details where supplied. |
+| Skills in each category | Completed/total count and the current list of skills. These optional entities are disabled by default. |
 
-### tunnelflight.log_flight_time
+The integration polls each account every **six hours** and refreshes after a confirmed logbook write. Use **Refresh data** when you need an earlier update. This is cloud polling, so it does not provide real-time changes made on the IBA website.
 
-Logs flight time to your IBA logbook.
+If IBA rate-limits requests, the client respects a valid `Retry-After` delay (or a one-minute fallback) before attempting further requests. It reports a temporary connection failure instead of waiting inside an action or retrying repeatedly.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| tunnel_id | int | Yes | ID of the tunnel where you flew |
-| time | int | Yes | Flight time in minutes (1-120) |
-| comment | string | No | Optional comment for the entry |
-| entry_date | datetime | No | Date of flight (defaults to current time) |
-| username | string | No | Specific account username (required if multiple accounts configured) |
+A failed account refresh makes its entities unavailable. Missing individual values are unknown, not invented zeroes or inactive states. A failure or invalid required response from the profile, skills or logbook endpoint fails the refresh; optional missing or unrecognised field values become unknown in a successful snapshot. Newly discovered skill categories are added without reloading, and their values read the latest snapshot.
 
-### tunnelflight.find_tunnels
+### Upgrading from 1.4.x
 
-Searches for wind tunnels by name, city, or country.
+Existing account IDs, username spelling and registered entity IDs are preserved. Earlier versions registered payment and currency statuses in the sensor domain and represented duration as a formatted string.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| search_term | string | No | Text to search in tunnel name or city |
-| country | string | No | Country to filter results |
+On upgrade:
 
-### tunnelflight.list_countries
+- Correct binary status entities and a numeric duration entity are created.
+- The old sensor-domain status entities and formatted duration entity continue to work **when their existing registry records belong to that account**. Their entity IDs, custom names and enabled/disabled choices stay intact.
+- New installations receive the corrected entities directly.
+- A legacy account acquires its verified member ID on its first successful load. Until then, duplicate detection can compare its username but cannot detect a different login alias for that same member.
+- You can move dashboards and automations to the corrected entities at your own pace, then disable the legacy aliases. Existing history is retained with the existing entities; it is not moved to a different domain or numeric unit automatically.
 
-Lists all countries that have wind tunnels in the IBA database.
+The formatted legacy duration remains, for example, `3:34 hours`. The new native duration is `214` minutes. Choose the numeric entity for calculations.
 
-### tunnelflight.refresh_data
+## Actions
 
-Forces a refresh of all data from the Tunnelflight API.
+All four actions support optional response data for scripts and automations. Use `response_variable` to request it. Without a response variable, catalogue and logbook actions show a persistent notification. Refresh failures raise an action error when response data is not requested.
 
-## Finding Tunnel IDs
+### Account selection
 
-To log flight time, you need the correct tunnel ID:
+Every action accepts these optional selectors:
 
-1. Use the `tunnelflight.find_tunnels` service with a search term like your tunnel's city name
-2. If you're not sure of the country, first use `tunnelflight.list_countries` to see all available countries
-3. The search results will include the tunnel ID needed for logging flight time
+| Field | Meaning |
+| --- | --- |
+| `config_entry_id` | The account selector in the action editor; identifies one configured IBA entry. |
+| `username` | Exact username, ignoring case and surrounding whitespace. Existing automation calls remain supported. |
+
+If both are supplied, they must identify the same account. Blank, unknown, conflicting or ambiguous selectors fail before any request. Matching never uses username substrings.
+
+A logbook write can omit the selector only when exactly one IBA account is configured. With multiple configured accounts, select one even if only one currently connects. Catalogue reads may use the first loaded account because the catalogue is shared. Refresh without selectors attempts all configured accounts and reports failures as well as successes.
+
+Writing a flight also requires Home Assistant control permission for an entity belonging to the selected account. Read-only users cannot write to IBA. Control permission for another IBA account does not grant access to this one. Administrator and system/automation calls remain supported.
+
+### Log flight time
+
+`tunnelflight.log_flight_time` submits one flight.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `tunnel_id` | Yes | Positive numeric tunnel ID returned by Find tunnels. |
+| `time` | Yes | Whole number of minutes, from 1 to 120. |
+| `comment` | No | Optional logbook comment. |
+| `entry_date` | No | Date and time of the flight; defaults to now. A time without an offset uses Home Assistant's configured time zone. |
+| Account selectors | See above | Which account's logbook receives the entry. |
+
+The response is `{success: true, refreshed: true/false, config_entry_id: "..."}` after a confirmed write. If the subsequent refresh fails, the write remains successful; do not submit it again just to refresh the sensors.
+
+A timeout, lost connection or unexpected response after submission can leave the outcome uncertain. The integration does **not** replay the write automatically. Check the IBA logbook before trying again to avoid a duplicate.
+
+### Find tunnels
+
+`tunnelflight.find_tunnels` accepts optional `search_term` (name or city), `country` (country filter) and account selectors. Text filtering ignores case. Without filters it lists the catalogue.
+
+The response is `{tunnels: [{id, title, country, city}, ...], count: ...}`. Use the returned tunnel ID when recording a flight; do not rely on a hard-coded ID copied from an old example.
+
+### List countries
+
+`tunnelflight.list_countries` accepts optional account selectors and returns `{countries: [...], count: ...}`. It is a separate action; `list_countries: true` is not a supported field of Find tunnels.
+
+### Refresh data
+
+`tunnelflight.refresh_data` accepts optional account selectors. Its response contains:
+
+```yaml
+success: false
+refreshed: 1
+failed: 1
+accounts:
+  - config_entry_id: example_account_a
+    success: true
+  - config_entry_id: example_account_b
+    success: false
+```
+
+A partial refresh is not reported as complete success. A loaded account that loses authentication will also prompt reauthentication.
+
+## Examples
+
+Find a tunnel and use the response in a script:
+
+```yaml
+sequence:
+  - action: tunnelflight.find_tunnels
+    data:
+      search_term: manchester
+      country: united kingdom
+    response_variable: matches
+  - action: persistent_notification.create
+    data:
+      title: Tunnel search
+      message: "{{ matches.tunnels }}"
+```
+
+Record a flight after checking the returned tunnel ID. The numeric ID here is illustrative: replace it with your search result and change the username.
+
+```yaml
+sequence:
+  - action: tunnelflight.log_flight_time
+    data:
+      username: your_iba_username
+      tunnel_id: 248
+      time: 10
+      comment: Training session
+    response_variable: flight
+  - action: persistent_notification.create
+    data:
+      title: Flight recorded
+      message: >-
+        Flight saved. Sensor refresh succeeded: {{ flight.refreshed }}.
+```
+
+Notify yourself when payment expiry is near. Replace the illustrative entity ID with your payment status entity:
+
+```yaml
+alias: IBA payment expiry reminder
+triggers:
+  - trigger: numeric_state
+    entity_id: binary_sensor.iba_tunnelflight_alice_payment_status
+    attribute: days_remaining
+    below: 30
+actions:
+  - action: persistent_notification.create
+    data:
+      title: IBA membership
+      message: Your IBA membership payment expires in fewer than 30 days.
+```
+
+The integration has no custom trigger or condition platform. Standard Home Assistant state/numeric-state triggers and conditions can use its entities.
+
+## Troubleshooting and limitations
+
+| Symptom | What to check |
+| --- | --- |
+| Cannot connect | Confirm internet access and the IBA website's availability, then retry or use Refresh data. |
+| Authentication prompt | Check the existing account's username and enter its current password. Interactive two-factor challenges require provider support that this integration does not implement. |
+| Entities unavailable | A full refresh failed. Check integration status; the last successful data is not presented as a fresh success. |
+| Unknown level or duration | IBA omitted the field or returned an unrecognised value. Compare it with your IBA account rather than assuming a zero. |
+| Missing skill category | Check the account's disabled entities. A category appears when IBA supplies it. |
+| Account selection error | Choose the account in the action editor. Remove a conflicting username or use its exact spelling. |
+| Flight outcome uncertain | Check the IBA logbook before another submission. Refreshing data is safe; resubmitting may duplicate a flight. |
+
+The integration uses IBA's web API. Provider changes can affect response formats. The automated tests use synthetic responses and local HTTP servers, not real accounts or live logbook writes. The stricter write parser still needs a sanitised successful provider response during release validation. It accepts explicit positive confirmations or a valid created-entry ID; unsupported shapes fail safely and tell you to check the logbook.
+
+Calendar/date display uses Home Assistant's configured time zone where appropriate. The provider controls the meaning and freshness of membership, skills and currency information.
+
+## Privacy and security
+
+Credentials are stored in Home Assistant's config entry and included in Home Assistant backups. Protect access to those files and backups. Account sessions have separate cookie jars and verified member identities. HTTPS certificate checking remains enabled; API redirects are refused. Credentials, tokens, cookies and raw provider response bodies are not written to integration logs.
+
+Some account attributes, including your name, email and member ID when provided, appear in Home Assistant state. They can therefore be visible to Home Assistant users and stored by Recorder. Consider which entities you expose to other applications.
+
+`Test-TunnelflightAPI.ps1` is an optional developer diagnostic script. It prompts for credentials and writes only operation/status/shape/count summaries. It does not submit logbook entries or dump response bodies. It has not been executed in the Linux test environment because PowerShell is unavailable.
+
+## Remove the integration
+
+1. Remove or update automations that call its actions.
+2. Open **Settings → Devices & services → IBA Tunnelflight**, choose the account and delete its entry. Repeat for other accounts if required.
+3. To remove the integration files, remove it in HACS (or remove `custom_components/tunnelflight` after stopping Home Assistant), then restart.
+
+Removing the integration does not delete your IBA account or its logbook. History and backups follow your Home Assistant retention settings.
+
+## Development and quality
+
+The [quality scale file](custom_components/tunnelflight/quality_scale.yaml) records evidence and outstanding work against Home Assistant's current [integration quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). Bronze is the target. This is a self-assessment of a custom integration, not an official Home Assistant tier award.
+
+Use Python 3.14 and an isolated virtual environment:
+
+```sh
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.txt
+.venv/bin/pytest --cov --cov-report=term-missing --cov-report=json:coverage.json
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/bandit -q -r custom_components/tunnelflight
+```
+
+For the minimum supported version, use a **separate** environment with `requirements-test-minimum.txt`. Current HA uses the official `pytest-homeassistant` package; the 2026.10.4 environment uses the earlier community harness. Do not install both harnesses in one environment.
+
+CI validates both Home Assistant versions, full config-flow coverage, syntax, formatting, static security checks, HACS and hassfest. Sockets are disabled by default; API tests allow loopback connections to local servers to reproduce credential and write-safety failures. See [CHANGELOG.md](CHANGELOG.md) for release changes and [audit tracker #24](https://github.com/B-Hartley/tunnelflight/issues/24) for the remediation plan.
 
 ## License
 
-This integration is licensed under the MIT License.
+[MIT](LICENSE).

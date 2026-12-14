@@ -1,87 +1,156 @@
+"""Configure and reauthenticate an IBA account."""
+
 import logging
+from collections.abc import Mapping
+from typing import Any
+
 import voluptuous as vol
-import aiohttp
-import json
-
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.const import CONF_USERNAME, CONF_PASSWORD, CONF_NAME
-from homeassistant.helpers import aiohttp_client
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
-from .const import DOMAIN, DEFAULT_NAME
-from .api import TunnelflightApi
+from .account import create_account_session, normalize_username
+from .api import AuthenticationError, CannotConnect, InvalidResponse, TunnelflightApi
+from .const import CONF_MEMBER_ID, DEFAULT_NAME, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-DATA_SCHEMA = vol.Schema(
+PASSWORD_FIELD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+USER_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_USERNAME): str,
-        vol.Required(CONF_PASSWORD): str,
-        vol.Optional(CONF_NAME, default=DEFAULT_NAME): str,
+        vol.Required(CONF_USERNAME): TextSelector(),
+        vol.Required(CONF_PASSWORD): PASSWORD_FIELD,
     }
 )
+REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD_FIELD})
 
 
-async def validate_auth(username, password, hass):
-    """Validate the user credentials using the API class."""
-    _LOGGER.debug("Validating credentials for username: %s", username)
-    session = aiohttp_client.async_get_clientsession(hass)
-
-    # Create an instance of our API class
-    api = TunnelflightApi(username, password, session)
-
-    # Attempt to login
-    login_success = await api.login()
-
-    if not login_success:
-        _LOGGER.error("Login failed for username: %s", username)
-        return False
-
-    # Try to fetch user data to further verify the account
-    user_data = await api.get_user_data()
-
-    if not user_data:
-        _LOGGER.error("Could not fetch user data for username: %s", username)
-        # If login succeeded but we couldn't get user data, still consider it valid
-        # as there might be API changes or temporary issues
-        return login_success
-
-    _LOGGER.debug("Successfully validated credentials for username: %s", username)
-    return True
+async def validate_account(
+    hass: HomeAssistant,
+    username: str,
+    password: str,
+    expected_member_id: str | None = None,
+) -> str:
+    """Validate credentials without affecting any loaded account's cookies."""
+    session = create_account_session(hass, auto_cleanup=False)
+    try:
+        api = TunnelflightApi(
+            username, password, session, expected_member_id=expected_member_id
+        )
+        await api.get_user_data()
+        if api.member_id is None:
+            raise InvalidResponse("IBA did not return a verified member identity")
+        return api.member_id
+    finally:
+        session.detach()
 
 
 class TunnelflightConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for IBA Tunnelflight."""
+    """Handle account setup and password renewal."""
 
-    VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
+    VERSION = 2
 
-    async def async_step_user(self, user_input=None):
-        """Handle the initial step."""
-        errors = {}
-
-        if user_input is not None:
-            username = user_input[CONF_USERNAME]
-
-            # Check if we already have this account configured
-            await self.async_set_unique_id(f"tunnelflight_{username}")
-            self._abort_if_unique_id_configured()
-
-            # Validate the credentials
-            valid = await validate_auth(
-                user_input[CONF_USERNAME], user_input[CONF_PASSWORD], self.hass
+    async def _async_validate(
+        self, username: str, password: str, expected_member_id: str | None = None
+    ) -> tuple[str | None, str | None]:
+        """Turn safe API failure categories into recoverable form errors."""
+        if not password:
+            return None, "invalid_auth"
+        try:
+            member_id = await validate_account(
+                self.hass, username, password, expected_member_id
             )
+        except AuthenticationError:
+            return None, "invalid_auth"
+        except CannotConnect:
+            return None, "cannot_connect"
+        except InvalidResponse:
+            return None, "invalid_response"
+        except Exception:  # Unanticipated errors must not expose credentials.
+            _LOGGER.error("Unexpected account validation failure")
+            return None, "unknown"
+        if expected_member_id is not None and member_id != str(expected_member_id):
+            return None, "account_mismatch"
+        return member_id, None
 
-            if valid:
-                return self.async_create_entry(
-                    title=user_input.get(CONF_NAME, DEFAULT_NAME),
-                    data=user_input,
-                )
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Validate a new account and reject existing canonical identities."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            username = normalize_username(user_input[CONF_USERNAME])
+            if not username:
+                errors[CONF_USERNAME] = "invalid_username"
             else:
-                errors["base"] = "auth"
-
+                entries = self._async_current_entries()
+                if any(
+                    normalize_username(entry.data[CONF_USERNAME]) == username
+                    for entry in entries
+                ):
+                    return self.async_abort(reason="already_configured")
+                await self.async_set_unique_id(f"{DOMAIN}_{username}")
+                self._abort_if_unique_id_configured()
+                member_id, error = await self._async_validate(
+                    username, user_input[CONF_PASSWORD]
+                )
+                if error is not None:
+                    errors["base"] = error
+                else:
+                    if any(
+                        str(entry.data.get(CONF_MEMBER_ID)) == member_id
+                        for entry in self._async_current_entries()
+                    ):
+                        return self.async_abort(reason="already_configured")
+                    return self.async_create_entry(
+                        title=f"{DEFAULT_NAME} ({username})",
+                        data={
+                            CONF_USERNAME: username,
+                            CONF_PASSWORD: user_input[CONF_PASSWORD],
+                            CONF_MEMBER_ID: member_id,
+                        },
+                    )
         return self.async_show_form(
-            step_id="user",
-            data_schema=DATA_SCHEMA,
+            step_id="user", data_schema=USER_SCHEMA, errors=errors
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start password renewal for the existing account."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Update credentials while preserving account and entity identities."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            member_id, error = await self._async_validate(
+                entry.data[CONF_USERNAME],
+                user_input[CONF_PASSWORD],
+                entry.data.get(CONF_MEMBER_ID),
+            )
+            if error is not None:
+                errors["base"] = error
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        CONF_PASSWORD: user_input[CONF_PASSWORD],
+                        CONF_MEMBER_ID: member_id,
+                    },
+                )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=REAUTH_SCHEMA,
             errors=errors,
+            description_placeholders={"username": entry.data[CONF_USERNAME]},
         )

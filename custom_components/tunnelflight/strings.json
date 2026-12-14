@@ -2,49 +2,70 @@
   "config": {
     "step": {
       "user": {
-        "title": "IBA Tunnelflight",
-        "description": "Set up your International Bodyflight Association account to monitor your membership status.",
+        "title": "Connect IBA account",
+        "description": "Connect your International Bodyflight Association account to view membership, flight time and skills.",
         "data": {
-          "username": "IBA Username",
-          "password": "IBA Password",
-          "name": "Name"
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Your IBA website username. Case and surrounding whitespace are ignored.",
+          "password": "Your IBA account password, stored in Home Assistant's configuration."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect IBA account",
+        "description": "Enter the current password for {username}. The account and existing entities will be kept.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The current password for this IBA account."
         }
       }
     },
     "error": {
-      "auth": "Invalid username or password. Please check your credentials."
+      "invalid_username": "Enter your IBA username.",
+      "invalid_auth": "IBA could not authenticate this account. Check your username and password.",
+      "cannot_connect": "Unable to connect to IBA. Check the connection and try again.",
+      "invalid_response": "IBA returned an unexpected response. Try again later.",
+      "account_mismatch": "The credentials returned a different IBA member. Use the password for the original account.",
+      "unknown": "The account could not be validated. Try again later."
     },
     "abort": {
-      "already_configured": "This IBA account is already configured"
+      "already_configured": "This IBA account is already configured.",
+      "reauth_successful": "The IBA account was reauthenticated successfully."
     }
   },
   "entity": {
     "binary_sensor": {
       "payment_status": {
+        "name": "Payment status",
         "state": {
           "on": "Active",
           "off": "Inactive"
         },
         "state_attributes": {
           "expiry_date": {
-            "name": "Expiry Date"
+            "name": "Expiry date"
           },
           "days_remaining": {
-            "name": "Days Remaining"
+            "name": "Days remaining"
           }
         }
       },
       "currency_flyer": {
+        "name": "Flyer currency",
         "state": {
           "on": "Current",
-          "off": "Not Current"
+          "off": "Not current"
         },
         "state_attributes": {
           "expiry_date": {
-            "name": "Expiry Date"
+            "name": "Expiry date"
           },
           "days_remaining": {
-            "name": "Days Remaining"
+            "name": "Days remaining"
           }
         }
       }
@@ -56,114 +77,274 @@
           "inactive": "Inactive",
           "expired": "Expired",
           "suspended": "Suspended",
-          "not_current": "Not Current"
+          "not_current": "Not current"
         },
         "state_attributes": {
-          "member_id": {"name": "Member ID"},
-          "role_name": {"name": "Role"},
-          "currency_flyer": {"name": "Flyer Currency"},
-          "currency_instructor": {"name": "Instructor Currency"},
-          "currency_coach": {"name": "Coach Currency"},
-          "email": {"name": "Email"},
-          "username": {"name": "Username"},
-          "real_name": {"name": "Name"},
-          "tunnel": {"name": "Home Tunnel"},
-          "country": {"name": "Country"},
-          "join_date": {"name": "Member Since"},
-          "last_flight": {"name": "Last Flight"}
+          "member_id": {
+            "name": "Member ID"
+          },
+          "role_name": {
+            "name": "Role"
+          },
+          "currency_flyer": {
+            "name": "Flyer currency"
+          },
+          "currency_instructor": {
+            "name": "Instructor currency"
+          },
+          "currency_coach": {
+            "name": "Coach currency"
+          },
+          "email": {
+            "name": "Email"
+          },
+          "username": {
+            "name": "Username"
+          },
+          "real_name": {
+            "name": "Name"
+          },
+          "tunnel": {
+            "name": "Home tunnel"
+          },
+          "country": {
+            "name": "Country"
+          },
+          "join_date": {
+            "name": "Member since"
+          },
+          "last_flight": {
+            "name": "Last flight"
+          }
         }
       },
-      "static_level": {
+      "total_flight_time_minutes": {
+        "name": "Total flight time",
         "state_attributes": {
-          "status": {"name": "Status"},
-          "raw_value": {"name": "Raw Value"},
-          "pending": {"name": "Pending"},
-          "level1": {"name": "Level 1"},
-          "level1_pending": {"name": "Level 1 Pending"}
-        }
-      },
-      "dynamic_level": {
-        "state_attributes": {
-          "status": {"name": "Status"},
-          "raw_value": {"name": "Raw Value"},
-          "pending": {"name": "Pending"},
-          "level1": {"name": "Level 1"},
-          "level1_pending": {"name": "Level 1 Pending"}
-        }
-      },
-      "formation_level": {
-        "state_attributes": {
-          "status": {"name": "Status"},
-          "raw_value": {"name": "Raw Value"},
-          "pending": {"name": "Pending"},
-          "level1": {"name": "Level 1"},
-          "level1_pending": {"name": "Level 1 Pending"}
+          "hours_decimal": {
+            "name": "Hours (decimal)"
+          },
+          "total_minutes": {
+            "name": "Total minutes"
+          }
         }
       },
       "total_flight_time": {
+        "name": "Total flight time (legacy)",
         "state_attributes": {
-          "hours_decimal": {"name": "Hours (decimal)"},
-          "total_minutes": {"name": "Total Minutes"}
+          "hours_decimal": {
+            "name": "Hours (decimal)"
+          },
+          "total_minutes": {
+            "name": "Total minutes"
+          }
         }
       },
-      "tunnelflight_skills": {
+      "last_flight": {
+        "name": "Last flight"
+      },
+      "static_level": {
+        "name": "Static level",
         "state_attributes": {
-          "category": {"name": "Category"},
-          "skills_count": {"name": "Skills Count"},
-          "skills": {"name": "Skills"}
+          "status": {
+            "name": "Status"
+          },
+          "raw_value": {
+            "name": "Raw value"
+          },
+          "pending": {
+            "name": "Pending"
+          },
+          "level1": {
+            "name": "Level 1"
+          },
+          "level1_pending": {
+            "name": "Level 1 pending"
+          }
+        }
+      },
+      "dynamic_level": {
+        "name": "Dynamic level",
+        "state_attributes": {
+          "status": {
+            "name": "Status"
+          },
+          "raw_value": {
+            "name": "Raw value"
+          },
+          "pending": {
+            "name": "Pending"
+          },
+          "level1": {
+            "name": "Level 1"
+          },
+          "level1_pending": {
+            "name": "Level 1 pending"
+          }
+        }
+      },
+      "formation_level": {
+        "name": "Formation level",
+        "state_attributes": {
+          "status": {
+            "name": "Status"
+          },
+          "raw_value": {
+            "name": "Raw value"
+          },
+          "pending": {
+            "name": "Pending"
+          },
+          "level1": {
+            "name": "Level 1"
+          },
+          "level1_pending": {
+            "name": "Level 1 pending"
+          }
+        }
+      },
+      "payment_status_legacy": {
+        "name": "Payment status (legacy)",
+        "state_attributes": {
+          "expiry_date": {
+            "name": "Expiry date"
+          },
+          "days_remaining": {
+            "name": "Days remaining"
+          }
+        }
+      },
+      "currency_flyer_legacy": {
+        "name": "Flyer currency (legacy)",
+        "state_attributes": {
+          "expiry_date": {
+            "name": "Expiry date"
+          },
+          "days_remaining": {
+            "name": "Days remaining"
+          }
         }
       }
     }
   },
   "services": {
     "log_flight_time": {
-      "name": "Log Flight Time",
-      "description": "Add a new flight time entry to your Tunnelflight logbook",
+      "name": "Log flight time",
+      "description": "Add one flight to the selected IBA logbook. When the outcome is uncertain, check the IBA logbook before trying again.",
       "fields": {
+        "username": {
+          "name": "Username",
+          "description": "Exact IBA username (case and surrounding whitespace are ignored)."
+        },
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Choose the Home Assistant IBA account. If username is also supplied, both must identify the same account."
+        },
         "tunnel_id": {
           "name": "Tunnel ID",
-          "description": "The ID of the tunnel where you flew"
+          "description": "Numeric tunnel ID returned by Find tunnels."
         },
         "time": {
-          "name": "Flight Time",
-          "description": "Flight time in minutes (1-120)"
+          "name": "Flight time",
+          "description": "Flight duration in minutes (1–120)."
         },
         "comment": {
           "name": "Comment",
-          "description": "Optional comment for the entry"
+          "description": "Optional logbook comment."
         },
         "entry_date": {
-          "name": "Entry Date",
-          "description": "The date of the flight (defaults to current time)"
-        },
-        "username": {
-          "name": "Username",
-          "description": "Specific IBA account username to log time for (if multiple accounts)"
+          "name": "Entry date",
+          "description": "Flight date and time; defaults to the current time."
         }
       }
     },
     "find_tunnels": {
-      "name": "Find Tunnels",
-      "description": "Search for wind tunnels by name, city, or country",
+      "name": "Find tunnels",
+      "description": "Search the IBA tunnel catalogue by name, city or country.",
       "fields": {
+        "username": {
+          "name": "Username",
+          "description": "Exact IBA username (case and surrounding whitespace are ignored)."
+        },
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Choose the Home Assistant IBA account. If username is also supplied, both must identify the same account."
+        },
         "search_term": {
-          "name": "Search Term",
-          "description": "Search term to look for in tunnel name or city"
+          "name": "Search term",
+          "description": "Part of the tunnel name or city."
         },
         "country": {
           "name": "Country",
-          "description": "Filter results by country"
+          "description": "Filter countries by name."
         }
       }
     },
     "list_countries": {
-      "name": "List Countries",
-      "description": "List all countries that have wind tunnels"
+      "name": "List countries",
+      "description": "List countries in the IBA tunnel catalogue.",
+      "fields": {
+        "username": {
+          "name": "Username",
+          "description": "Exact IBA username (case and surrounding whitespace are ignored)."
+        },
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Choose the Home Assistant IBA account. If username is also supplied, both must identify the same account."
+        }
+      }
     },
     "refresh_data": {
-      "name": "Refresh Data",
-      "description": "Force a refresh of all data from the Tunnelflight API"
+      "name": "Refresh data",
+      "description": "Refresh the selected IBA account, or all configured accounts if no account is selected.",
+      "fields": {
+        "username": {
+          "name": "Username",
+          "description": "Exact IBA username (case and surrounding whitespace are ignored)."
+        },
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Choose the Home Assistant IBA account. If username is also supplied, both must identify the same account."
+        }
+      }
     }
   },
-  "title": "IBA Tunnelflight"
+  "exceptions": {
+    "no_accounts": {
+      "message": "No IBA accounts are configured. Add the integration first."
+    },
+    "invalid_account_selector": {
+      "message": "The account selection is empty or conflicts with the supplied username. Select one exact IBA account."
+    },
+    "account_not_found": {
+      "message": "No configured IBA account matches this selection."
+    },
+    "account_ambiguous": {
+      "message": "More than one configured IBA account matches this selection. Select the specific account."
+    },
+    "account_required": {
+      "message": "Select an IBA account before logging flight time when multiple accounts are configured."
+    },
+    "account_not_loaded": {
+      "message": "The selected IBA account is not loaded. Check its connection and authentication first."
+    },
+    "action_auth_failed": {
+      "message": "IBA authentication failed. Reauthenticate the selected account in Settings."
+    },
+    "write_outcome_unknown": {
+      "message": "IBA has not confirmed whether this flight was saved. Check your IBA logbook before trying again to avoid a duplicate."
+    },
+    "action_cannot_connect": {
+      "message": "Unable to connect to IBA. Try again when the connection is restored."
+    },
+    "action_invalid_response": {
+      "message": "IBA returned an unexpected response. Check your logbook before retrying a flight entry."
+    },
+    "action_failed": {
+      "message": "The IBA action could not be completed. Check the integration status."
+    },
+    "refresh_failed": {
+      "message": "Refreshed {refreshed} IBA accounts; {failed} accounts could not be refreshed. Check their integration status."
+    }
+  }
 }
