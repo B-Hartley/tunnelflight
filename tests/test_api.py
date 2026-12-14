@@ -30,7 +30,7 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.enable_socket]
 
 
 @pytest.fixture(autouse=True)
-def allow_loopback_connections_only():
+def allow_loopback_connections_only(socket_enabled):
     """Permit local test servers while blocking accidental external requests."""
     socket_allow_hosts(["127.0.0.1", "::1"], allow_unix_socket=True)
 
