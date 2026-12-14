@@ -21,13 +21,11 @@ DESCRIPTIONS = (
         key="payment_status",
         name="Payment status",
         translation_key="payment_status",
-        icon="mdi:credit-card",
     ),
     BinarySensorEntityDescription(
         key="currency_flyer",
         name="Flyer currency",
         translation_key="currency_flyer",
-        icon="mdi:parachute-outline",
     ),
 )
 

@@ -140,7 +140,6 @@ DESCRIPTIONS = (
         key="",
         name=None,
         translation_key="tunnelflight",
-        icon="mdi:parachute",
         value_fn=_membership,
         attributes_fn=_membership_attributes,
     ),
@@ -166,7 +165,6 @@ DESCRIPTIONS = (
             key=f"{discipline}_level",
             name=f"{discipline.capitalize()} level",
             translation_key=f"{discipline}_level",
-            icon=f"mdi:alpha-{discipline[0]}-circle",
             value_fn=partial(_skill_value, discipline),
             attributes_fn=partial(_skill_attributes, discipline),
         )
@@ -179,7 +177,6 @@ LEGACY_DESCRIPTIONS = (
         key="total_flight_time",
         name="Total flight time (legacy)",
         translation_key="total_flight_time",
-        icon="mdi:timer-outline",
         entity_registry_enabled_default=False,
         value_fn=_legacy_duration,
         attributes_fn=_duration_attributes,
@@ -189,16 +186,15 @@ LEGACY_DESCRIPTIONS = (
             key=key,
             name=f"{name} (legacy)",
             translation_key=f"{key}_legacy",
-            icon=icon,
             entity_registry_enabled_default=False,
             value_fn=partial(_legacy_status, key),
             attributes_fn=lambda data, status_key=key: status_attributes(
                 data, status_key
             ),
         )
-        for key, name, icon in (
-            ("payment_status", "Payment status", "mdi:credit-card"),
-            ("currency_flyer", "Flyer currency", "mdi:parachute-outline"),
+        for key, name in (
+            ("payment_status", "Payment status"),
+            ("currency_flyer", "Flyer currency"),
         )
     ),
 )
@@ -280,7 +276,7 @@ class TunnelflightSensor(TunnelflightEntity, SensorEntity):
 class TunnelflightSkillsCategorySensor(TunnelflightEntity, SensorEntity):
     """Track the current snapshot of skills in a lazily discovered category."""
 
-    _attr_icon = "mdi:certificate"
+    _attr_translation_key = "skills_category"
     _attr_entity_registry_enabled_default = False
 
     def __init__(
@@ -291,7 +287,7 @@ class TunnelflightSkillsCategorySensor(TunnelflightEntity, SensorEntity):
             coordinator, f"skills_{category_name.lower().replace(' ', '_')}"
         )
         self._category_name = category_name
-        self._attr_name = f"{category_name} skills"
+        self._attr_translation_placeholders = {"category": category_name}
 
     @property
     def _skills(self) -> list[dict[str, Any]] | None:

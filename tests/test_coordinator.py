@@ -65,6 +65,10 @@ async def test_typed_errors_map_to_home_assistant(
     with pytest.raises(expected) as result:
         await coordinator._async_update_data()
     assert result.value.__cause__ is error
+    assert result.value.translation_domain == "tunnelflight"
+    assert result.value.translation_key == (
+        "action_auth_failed" if expected is ConfigEntryAuthFailed else "update_failed"
+    )
     assert coordinator.data is None
 
 

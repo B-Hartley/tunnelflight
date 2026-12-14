@@ -24,6 +24,7 @@
 - Remove the deprecated config-flow connection-class declaration.
 - Document the minimum supported Home Assistant version as 2026.10.4.
 - Add English translations, a complete quality-scale self-assessment and consolidated documentation.
+- Translate dynamic skill-category names and coordinator errors; use frontend icon translations for all custom icons.
 - Add privacy-safe downloadable diagnostics with local health metadata only, including failed-entry support.
 - Test minimum/current HA releases with matching harnesses; require more than 95% coverage per integration module and complete config-flow/diagnostics coverage in CI.
 - Pin CI action revisions, limit workflow permissions and validate release tag/version consistency.

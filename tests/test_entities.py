@@ -58,6 +58,8 @@ async def test_fresh_setup_uses_correct_platforms_and_native_values(
         state = hass.states.get(_entity_id(hass, key, "binary_sensor"))
         assert state.state == "on"
         assert "device_class" not in state.attributes
+        assert "icon" not in state.attributes
+        assert registry.async_get(state.entity_id).translation_key == key
 
     duration = hass.states.get(_entity_id(hass, "total_flight_time_minutes"))
     assert duration.state == "214"
@@ -233,7 +235,11 @@ async def test_category_updates_discovery_and_unload(
         "skills_by_category": {"Bodyflight": [skill]},
     }
     coordinator = await _setup_entry(hass, config_entry, api_mock)
-    assert hass.states.get(category.entity_id).state == "0/1"
+    state = hass.states.get(category.entity_id)
+    assert state.state == "0/1"
+    assert state.attributes["friendly_name"].endswith(" Bodyflight skills")
+    assert "icon" not in state.attributes
+    assert registry.async_get(category.entity_id).translation_key == "skills_category"
 
     updated = deepcopy(coordinator.data)
     updated["skills_by_category"]["Bodyflight"][0].update(
@@ -255,6 +261,7 @@ async def test_category_updates_discovery_and_unload(
         registry.async_get(advanced_id).disabled_by
         == er.RegistryEntryDisabler.INTEGRATION
     )
+    assert registry.async_get(advanced_id).translation_key == "skills_category"
     assert hass.states.get(advanced_id) is None
 
     coordinator.async_set_updated_data(deepcopy(updated))

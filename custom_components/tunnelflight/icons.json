@@ -1,0 +1,38 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "payment_status": {
+        "default": "mdi:credit-card"
+      },
+      "currency_flyer": {
+        "default": "mdi:parachute-outline"
+      }
+    },
+    "sensor": {
+      "tunnelflight": {
+        "default": "mdi:parachute"
+      },
+      "static_level": {
+        "default": "mdi:alpha-s-circle"
+      },
+      "dynamic_level": {
+        "default": "mdi:alpha-d-circle"
+      },
+      "formation_level": {
+        "default": "mdi:alpha-f-circle"
+      },
+      "total_flight_time": {
+        "default": "mdi:timer-outline"
+      },
+      "payment_status_legacy": {
+        "default": "mdi:credit-card"
+      },
+      "currency_flyer_legacy": {
+        "default": "mdi:parachute-outline"
+      },
+      "skills_category": {
+        "default": "mdi:certificate"
+      }
+    }
+  }
+}

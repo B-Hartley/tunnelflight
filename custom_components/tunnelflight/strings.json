@@ -224,6 +224,20 @@
             "name": "Days remaining"
           }
         }
+      },
+      "skills_category": {
+        "name": "{category} skills",
+        "state_attributes": {
+          "category": {
+            "name": "Category"
+          },
+          "skills_count": {
+            "name": "Skill count"
+          },
+          "skills": {
+            "name": "Skills"
+          }
+        }
       }
     }
   },
@@ -345,6 +359,9 @@
     },
     "refresh_failed": {
       "message": "Refreshed {refreshed} IBA accounts; {failed} accounts could not be refreshed. Check their integration status."
+    },
+    "update_failed": {
+      "message": "Unable to update the IBA account. Home Assistant will retry automatically."
     }
   }
 }

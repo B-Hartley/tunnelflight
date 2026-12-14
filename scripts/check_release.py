@@ -22,6 +22,7 @@ def main() -> None:
         "coordinator.py",
         "diagnostics.py",
         "entity.py",
+        "icons.json",
         "manifest.json",
         "quality_scale.yaml",
         "sensor.py",
@@ -46,6 +47,10 @@ def main() -> None:
     english = json.loads((INTEGRATION / "translations/en.json").read_text())
     if strings != english:
         raise SystemExit("English translations differ from strings.json")
+    icons = json.loads((INTEGRATION / "icons.json").read_text())
+    for platform, entries in icons["entity"].items():
+        if not entries.keys() <= strings["entity"][platform].keys():
+            raise SystemExit(f"Icon translations without entity keys: {platform}")
     ref = os.environ.get("GITHUB_REF", "")
     if ref.startswith("refs/tags/"):
         if ref.removeprefix("refs/tags/").removeprefix("v") != version:

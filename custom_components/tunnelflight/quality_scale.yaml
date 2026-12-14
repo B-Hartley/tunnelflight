@@ -140,14 +140,14 @@ rules:
     status: done
     comment: Optional detailed skill-category entities default to disabled.
   entity-translations:
-    status: todo
-    comment: Fixed entity names and states have English translations; dynamic category names still need translation placeholders.
+    status: done
+    comment: Fixed names and states plus dynamic category names use translation keys and category placeholders; the HA registry and state are tested.
   exception-translations:
-    status: todo
-    comment: Action errors and flow errors are translated; add translated coordinator/setup exceptions for complete coverage.
+    status: done
+    comment: Actions, configuration flow and coordinator authentication/update errors use translation keys, including first-refresh failures.
   icon-translations:
-    status: todo
-    comment: Move remaining code-defined icons into icons.json.
+    status: done
+    comment: All custom icons are defined in icons.json by entity translation key; native date and duration use device-class icons.
   reconfiguration-flow:
     status: exempt
     comment: The only mutable connection parameter is the password, handled by reauthentication; usernames identify separate accounts.

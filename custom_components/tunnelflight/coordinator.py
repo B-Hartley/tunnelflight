@@ -44,6 +44,14 @@ class TunnelflightCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             return await self.api.get_user_data()
         except AuthenticationError as err:
-            raise ConfigEntryAuthFailed("IBA account authentication failed") from err
+            raise ConfigEntryAuthFailed(
+                "IBA account authentication failed",
+                translation_domain=DOMAIN,
+                translation_key="action_auth_failed",
+            ) from err
         except TunnelflightError as err:
-            raise UpdateFailed("Unable to update the IBA account") from err
+            raise UpdateFailed(
+                "Unable to update the IBA account",
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+            ) from err
