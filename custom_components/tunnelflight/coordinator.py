@@ -10,7 +10,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AuthenticationError, TunnelflightApi, TunnelflightError
+from .api import (
+    AuthenticationError,
+    TunnelflightApi,
+    TunnelflightError,
+    unavailable_sections,
+)
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,7 +47,7 @@ class TunnelflightCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch a validated snapshot, propagating typed failures to Home Assistant."""
         try:
-            return await self.api.get_user_data()
+            data = await self.api.get_user_data()
         except AuthenticationError as err:
             raise ConfigEntryAuthFailed(
                 "IBA account authentication failed",
@@ -55,3 +60,12 @@ class TunnelflightCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_domain=DOMAIN,
                 translation_key="update_failed",
             ) from err
+        unavailable = unavailable_sections(data)
+        if unavailable != unavailable_sections(self.data):
+            if unavailable:
+                _LOGGER.info(
+                    "IBA membership payment required for: %s", ", ".join(unavailable)
+                )
+            else:
+                _LOGGER.info("IBA optional data has recovered")
+        return data

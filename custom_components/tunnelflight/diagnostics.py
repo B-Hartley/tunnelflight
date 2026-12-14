@@ -5,6 +5,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
+from .api import unavailable_sections
 from .const import DEFAULT_SCAN_INTERVAL
 from .coordinator import TunnelflightConfigEntry, TunnelflightCoordinator
 
@@ -42,6 +43,9 @@ async def async_get_config_entry_diagnostics(
             "last_update_success": coordinator.last_update_success
             if coordinator is not None
             else None,
+            "snapshot_unavailable_sections": unavailable_sections(
+                coordinator.data if coordinator is not None else None
+            ),
             "poll_interval_seconds": interval.total_seconds()
             if interval is not None
             else None,

@@ -46,6 +46,10 @@ class InvalidResponse(TunnelflightError):
     """The response does not satisfy the endpoint's expected contract."""
 
 
+class _PaymentRequired(InvalidResponse):
+    """The provider returned its explicit membership payment restriction."""
+
+
 class WriteOutcomeUnknown(TunnelflightError):
     """A submitted flight entry could not be confirmed; do not replay it."""
 
@@ -153,11 +157,27 @@ def _pending(value: Any) -> bool | None:
     return None
 
 
+def unavailable_sections(data: Mapping[str, Any] | None) -> list[str]:
+    """Identify explicitly unavailable optional sections of a verified snapshot."""
+    if data is None:
+        return []
+    return [
+        section
+        for section in ("skills_levels", "logbook_skills")
+        if data.get(f"{section}_available") is False
+    ]
+
+
 def _normalize_data(
-    profile: dict[str, Any], skills: dict[str, Any], logbook: list[dict[str, Any]]
+    profile: dict[str, Any],
+    skills: dict[str, Any] | None,
+    logbook: list[dict[str, Any]] | None,
 ) -> dict[str, Any]:
-    """Build one validated snapshot, preserving the existing public field keys."""
+    """Build a verified snapshot without treating missing sections as empty results."""
     data = dict(profile)
+    data["skills_levels_available"] = skills is not None
+    data["logbook_skills_available"] = logbook is not None
+    skills = skills or {}
     payment = profile.get("paymentData")
     payment = payment if isinstance(payment, dict) else {}
     status = payment.get("paymentStatus", profile.get("payment_status"))
@@ -195,7 +215,7 @@ def _normalize_data(
         data[f"{discipline}_level_status"] = status
 
     categories: dict[str, list[dict[str, Any]]] = {}
-    for item in logbook:
+    for item in logbook or []:
         category = item.get("cat_name")
         name = item.get("skill_name")
         status = item.get("status")
@@ -214,7 +234,7 @@ def _normalize_data(
             }
         )
     data["logbook_entries"] = logbook
-    data["skills_by_category"] = categories
+    data["skills_by_category"] = categories if logbook is not None else None
     return data
 
 
@@ -468,6 +488,13 @@ class TunnelflightApi:
                 timeout=REQUEST_TIMEOUT,
                 allow_redirects=False,
             ) as response:
+                if method == "GET" and response.status == 422:
+                    data = await self._read_json(response, login=False)
+                    if (
+                        isinstance(data, dict)
+                        and data.get("message") == "Payment required"
+                    ):
+                        raise _PaymentRequired("IBA membership payment required")
                 self._check_status(
                     response.status, response.headers, login=login, write=write
                 )
@@ -483,34 +510,41 @@ class TunnelflightApi:
             raise
 
     async def get_user_data(self) -> dict[str, Any]:
-        """Fetch a complete snapshot; endpoint failures remain failures, not zeros."""
+        """Keep verified profile data when optional skills require membership payment."""
         async with self._operation():
             profile = self._profile(await self._get(PROFILE_PATH))
             member_id = self.member_id
-            skills = _object(
-                await self._get(
-                    f"/api/account/dashboard/flyer-skills-levels/{member_id}"
-                ),
-                "skills",
-            )
-            if skills and not skills.keys() & {
-                "level1",
-                "static",
-                "dynamic",
-                "formation",
-                "level1Pending",
-                "staticPending",
-                "dynamicPending",
-                "formationPending",
-            }:
-                raise InvalidResponse("IBA returned an unrecognized skills response")
-            logbook = await self._get(
-                f"/api/account/logbook/skills/open-suspended-not_current/{member_id}"
-            )
-            if not isinstance(logbook, list) or not all(
-                isinstance(item, dict) for item in logbook
-            ):
-                raise InvalidResponse("IBA returned an invalid logbook response")
+            try:
+                skills = _object(
+                    await self._get(
+                        f"/api/account/dashboard/flyer-skills-levels/{member_id}"
+                    ),
+                    "skills",
+                )
+                if skills and not skills.keys() & {
+                    "level1",
+                    "static",
+                    "dynamic",
+                    "formation",
+                    "level1Pending",
+                    "staticPending",
+                    "dynamicPending",
+                    "formationPending",
+                }:
+                    raise InvalidResponse("IBA returned an unrecognized skills response")
+            except _PaymentRequired:
+                skills = None
+
+            try:
+                logbook = await self._get(
+                    f"/api/account/logbook/skills/open-suspended-not_current/{member_id}"
+                )
+                if not isinstance(logbook, list) or not all(
+                    isinstance(item, dict) for item in logbook
+                ):
+                    raise InvalidResponse("IBA returned an invalid logbook response")
+            except _PaymentRequired:
+                logbook = None
             return _normalize_data(profile, skills, logbook)
 
     async def get_tunnels(self) -> dict[int, dict[str, Any]]:

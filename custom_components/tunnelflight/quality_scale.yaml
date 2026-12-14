@@ -55,7 +55,7 @@ rules:
     comment: Typed ConfigEntry.runtime_data owns the coordinator and single API client.
   test-before-configure:
     status: done
-    comment: A verified complete snapshot is required before config-entry creation.
+    comment: A verified profile and validated snapshot are required before config-entry creation; explicitly unavailable optional skills do not block setup.
   test-before-setup:
     status: done
     comment: async_config_entry_first_refresh precedes platform setup; auth and retry failures are tested.
@@ -77,13 +77,13 @@ rules:
     comment: Username and password, normalization, validation and credential storage are documented.
   entity-unavailable:
     status: done
-    comment: Coordinator failure makes entities unavailable; removed categories also become unavailable.
+    comment: Coordinator failure makes all entities unavailable; optional HTTP 422 Payment required responses make only the affected skills entities unavailable.
   integration-owner:
     status: done
     comment: B-Hartley is listed in the manifest and README.
   log-when-unavailable:
     status: done
-    comment: DataUpdateCoordinator reports availability transitions; API does not dump payloads or repeat logs.
+    comment: DataUpdateCoordinator reports availability transitions; membership-restricted section degradation/recovery is logged at information level only on transition, without account identifiers.
   parallel-updates:
     status: done
     comment: Both platforms declare PARALLEL_UPDATES = 0 for coordinator-owned polling.

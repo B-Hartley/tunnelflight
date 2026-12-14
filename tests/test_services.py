@@ -661,3 +661,49 @@ async def test_refresh_selected_account_without_data_change_is_successful(
     }
     first.async_refresh.assert_not_awaited()
     selected.async_refresh.assert_awaited_once()
+
+
+async def test_partial_skills_refresh_reports_incomplete_account(hass, add_account):
+    entry, coordinator = add_account()
+    coordinator.data["skills_levels_available"] = False
+    result = await call_action(hass, "refresh_data")
+    assert result == {
+        "success": False,
+        "refreshed": 0,
+        "failed": 1,
+        "accounts": [
+            {
+                "config_entry_id": entry.entry_id,
+                "success": False,
+                "unavailable_sections": ["skills_levels"],
+            }
+        ],
+    }
+
+
+async def test_partial_refresh_does_not_undo_confirmed_write(
+    hass, add_account, notifications
+):
+    entry, coordinator = add_account()
+    coordinator.data["logbook_skills_available"] = False
+    result = await call_action(hass, "log_flight_time", FLIGHT)
+    assert result == {
+        "success": True,
+        "refreshed": False,
+        "config_entry_id": entry.entry_id,
+        "unavailable_sections": ["logbook_skills"],
+    }
+    coordinator.api.log_flight_time.assert_awaited_once()
+    await call_action(hass, "log_flight_time", FLIGHT, response=False)
+    assert "some skills data is unavailable" in notifications.call_args.args[1]
+    assert "Do not submit the same flight again" in notifications.call_args.args[1]
+
+
+async def test_lapsed_membership_refresh_notifies_without_error(
+    hass, add_account, notifications
+):
+    _, coordinator = add_account()
+    coordinator.data["skills_levels_available"] = False
+    assert await call_action(hass, "refresh_data", response=False) is None
+    assert "membership payment" in notifications.call_args.args[1]
+    coordinator.async_refresh.assert_awaited_once()

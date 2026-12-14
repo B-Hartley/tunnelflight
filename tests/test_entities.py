@@ -672,3 +672,49 @@ async def test_account_metadata_fallbacks_share_one_device(
             er.async_get(hass), entry.entry_id
         )
     } == {entity.entity_id for entity in entries}
+
+
+async def test_partial_skills_refresh_preserves_profile_and_recovers(
+    hass, config_entry, api_mock, account_data
+):
+    """An optional section can recover without changing any registered entity ID."""
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    category = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "tunnelflight_alice_skills_bodyflight",
+        config_entry=config_entry,
+        suggested_object_id="my_skills",
+    )
+    api_mock.get_user_data.return_value = {
+        **account_data,
+        "skills_by_category": {"Bodyflight": []},
+    }
+    coordinator = await _setup_entry(hass, config_entry, api_mock)
+    assert hass.states.get(category.entity_id).state == "0/0"
+    skill = _entity_id(hass, "static_level")
+    duration = _entity_id(hass, "total_flight_time_minutes")
+    api_mock.get_user_data.return_value = {
+        **account_data,
+        "skills_levels_available": False,
+        "logbook_skills_available": False,
+        "skills_by_category": None,
+        "total_flight_time_total_minutes": 220,
+    }
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(skill).state == STATE_UNAVAILABLE
+    assert hass.states.get(category.entity_id).state == STATE_UNAVAILABLE
+    assert hass.states.get(duration).state == "220"
+    assert coordinator.last_update_success
+    api_mock.get_user_data.return_value = {
+        **account_data,
+        "skills_levels_available": True,
+        "skills_by_category": {"Bodyflight": []},
+    }
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(skill).state == "1"
+    assert hass.states.get(category.entity_id).state == "0/0"
+    assert _entity_id(hass, "static_level") == skill

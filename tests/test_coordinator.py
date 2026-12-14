@@ -106,3 +106,23 @@ async def test_refresh_cancellation_propagates(hass, config_entry, api_mock):
     with pytest.raises(asyncio.CancelledError):
         await task
     assert not coordinator.last_update_success
+
+
+async def test_optional_section_logs_only_on_change(
+    hass, config_entry, api_mock, account_data, caplog
+):
+    """Log degradation and recovery without recording account data or repeated warnings."""
+    config_entry.add_to_hass(hass)
+    coordinator = TunnelflightCoordinator(hass, config_entry, api_mock)
+    caplog.set_level("INFO", logger="custom_components.tunnelflight.coordinator")
+    api_mock.get_user_data.return_value = {
+        **account_data,
+        "skills_levels_available": False,
+    }
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert caplog.text.count("IBA membership payment required for: skills_levels") == 1
+    api_mock.get_user_data.return_value = account_data
+    await coordinator.async_refresh()
+    assert "IBA optional data has recovered" in caplog.text

@@ -117,6 +117,7 @@ async def test_public_download_has_fixed_allowlist_and_no_private_canaries(
             "coordinator_available": loaded,
             "snapshot_available": loaded,
             "last_update_success": lifecycle == "loaded" if loaded else None,
+            "snapshot_unavailable_sections": [],
             "poll_interval_seconds": 21600.0,
         },
         "entities": {"registered": 9, "disabled": 1},
@@ -171,6 +172,7 @@ async def test_diagnostics_without_a_loaded_coordinator(hass, runtime, state):
             "coordinator_available": False,
             "snapshot_available": False,
             "last_update_success": None,
+            "snapshot_unavailable_sections": [],
             "poll_interval_seconds": 21600.0,
         },
         "entities": {"registered": 0, "disabled": 0},
@@ -193,6 +195,7 @@ async def test_runtime_reports_current_interval_and_absent_snapshot(
         "coordinator_available": True,
         "snapshot_available": False,
         "last_update_success": False,
+        "snapshot_unavailable_sections": [],
         "poll_interval_seconds": 1800.0 if interval else None,
     }
     assert api_mock.mock_calls == []
@@ -223,3 +226,23 @@ async def test_entity_counts_are_scoped_to_the_requested_entry(hass, config_entr
     serialized = json.dumps(data)
     assert "private-" not in serialized
     assert CANARIES["name"] not in serialized
+
+
+async def test_diagnostics_reports_only_unavailable_section_names(
+    hass, config_entry, api_mock, account_data
+):
+    config_entry.add_to_hass(hass)
+    coordinator = TunnelflightCoordinator(hass, config_entry, api_mock)
+    coordinator.data = {
+        **account_data,
+        "skills_levels_available": False,
+        "logbook_skills_available": False,
+        "private": CANARIES["future_field"],
+    }
+    config_entry.runtime_data = coordinator
+    data = await async_get_config_entry_diagnostics(hass, config_entry)
+    assert data["runtime"]["snapshot_unavailable_sections"] == [
+        "skills_levels",
+        "logbook_skills",
+    ]
+    assert CANARIES["future_field"] not in json.dumps(data)

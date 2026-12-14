@@ -263,6 +263,15 @@ class TunnelflightSensor(TunnelflightEntity, SensorEntity):
         self.entity_description = description
 
     @property
+    def available(self) -> bool:
+        """Distinguish an unavailable skills endpoint from an unknown skill value."""
+        return super().available and not (
+            self.entity_description.key
+            in ("static_level", "dynamic_level", "formation_level")
+            and (self.coordinator.data or {}).get("skills_levels_available") is False
+        )
+
+    @property
     def native_value(self) -> SensorValue:
         """Return correctly typed data for Home Assistant's sensor platform."""
         return self.entity_description.value_fn(self.coordinator.data or {})

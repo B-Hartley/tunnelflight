@@ -358,7 +358,7 @@
       "message": "The IBA action could not be completed. Check the integration status."
     },
     "refresh_failed": {
-      "message": "Refreshed {refreshed} IBA accounts; {failed} accounts could not be refreshed. Check their integration status."
+      "message": "Fully refreshed {refreshed} IBA accounts; {failed} accounts had incomplete or failed refreshes. Check their integration status."
     },
     "update_failed": {
       "message": "Unable to update the IBA account. Home Assistant will retry automatically."

@@ -23,7 +23,7 @@ For manual installation, download a release from [GitHub Releases](https://githu
 | Username | Your IBA website username. New entries ignore case and surrounding whitespace. |
 | Password | Your IBA account password. It is stored in Home Assistant's configuration. |
 
-The setup checks the account and retrieves a complete snapshot before creating it. The verified IBA member ID prevents a second login alias from creating the same account twice. Repeat setup for another person's account. Use Home Assistant's entry/device naming controls to change its display name; there are no integration-specific options.
+The setup checks the account and retrieves a verified profile and validated snapshot before creating it. The verified IBA member ID prevents a second login alias from creating the same account twice. Repeat setup for another person's account. Use Home Assistant's entry/device naming controls to change its display name; there are no integration-specific options.
 
 If the password changes or IBA rejects a saved login, use the **reauthentication prompt** shown by Home Assistant for the affected account. The reauthentication flow asks only for its password and preserves the existing entry, entity IDs and customisations. It refuses a different member identity. There is no separate reconfiguration flow for changing to a different account; add that account separately.
 
@@ -45,7 +45,7 @@ The integration polls each account every **six hours** and refreshes after a con
 
 If IBA rate-limits requests, the client respects a valid `Retry-After` delay (or a one-minute fallback) before attempting further requests. It reports a temporary connection failure instead of waiting inside an action or retrying repeatedly.
 
-A failed account refresh makes its entities unavailable. Missing individual values are unknown, not invented zeroes or inactive states. A failure or invalid required response from the profile, skills or logbook endpoint fails the refresh; optional missing or unrecognised field values become unknown in a successful snapshot. Newly discovered skill categories are added without reloading, and their values read the latest snapshot.
+A failed account refresh makes its entities unavailable. Missing individual values are unknown, not invented zeroes or inactive states. A failed profile, authentication, malformed response or other failed endpoint fails the refresh. As a narrow exception, HTTP 422 with the exact JSON message `Payment required` on either optional skills endpoint makes only that section unavailable: membership and flight time continue to update, and any independently successful skills section remains usable. Other HTTP 422 responses still fail the refresh. Lapsed membership is logged at information level only when the affected sections change; normal polling resumes skills updates automatically when payment restrictions are lifted. Missing values are unknown and unavailable skills are never represented as zero or an empty logbook. Newly discovered skill categories are added without reloading, and their values read the latest snapshot.
 
 ### Upgrading from 1.4.x
 
@@ -63,7 +63,7 @@ The formatted legacy duration remains, for example, `3:34 hours`. The new native
 
 ## Actions
 
-All four actions support optional response data for scripts and automations. Use `response_variable` to request it. Without a response variable, catalogue and logbook actions show a persistent notification. Refresh failures raise an action error when response data is not requested.
+All four actions support optional response data for scripts and automations. Use `response_variable` to request it. Without a response variable, catalogue and logbook actions show a persistent notification. Unexpected refresh failures raise an action error when response data is not requested; membership-restricted skills alone produce an informative notification.
 
 ### Account selection
 
@@ -92,7 +92,7 @@ Writing a flight also requires Home Assistant control permission for an entity b
 | `entry_date` | No | Date and time of the flight; defaults to now. A time without an offset uses Home Assistant's configured time zone. |
 | Account selectors | See above | Which account's logbook receives the entry. |
 
-The response is `{success: true, refreshed: true/false, config_entry_id: "..."}` after a confirmed write. If the subsequent refresh fails, the write remains successful; do not submit it again just to refresh the sensors.
+The response is `{success: true, refreshed: true/false, config_entry_id: "..."}` after a confirmed write. If the subsequent refresh fails or is incomplete, the write remains successful; do not submit it again just to refresh the sensors. An incomplete skills refresh also returns `unavailable_sections` with `skills_levels` and/or `logbook_skills`; `refreshed` is false.
 
 A timeout, lost connection or unexpected response after submission can leave the outcome uncertain. The integration does **not** replay the write automatically. Check the IBA logbook before trying again to avoid a duplicate.
 
@@ -121,7 +121,7 @@ accounts:
     success: false
 ```
 
-A partial refresh is not reported as complete success. A loaded account that loses authentication will also prompt reauthentication.
+A partial refresh is not reported as complete success. `failed` counts accounts that did not fully refresh (including accounts with partial data); those with usable profile data but unavailable skills have an additional `unavailable_sections` list in their account result. A loaded account that loses authentication will also prompt reauthentication.
 
 ## Examples
 
@@ -200,7 +200,7 @@ Some account attributes, including your name, email and member ID when provided,
 
 ### Download diagnostics
 
-From **Settings → Devices & services → IBA Tunnelflight**, open the affected account's menu and choose **Download diagnostics**. The download includes Home Assistant's integration/version metadata and a small set of local health details: whether the entry is loaded, whether a snapshot is available, whether the last update succeeded, the polling interval, and registered/disabled entity counts. It remains available when the account has failed to load.
+From **Settings → Devices & services → IBA Tunnelflight**, open the affected account's menu and choose **Download diagnostics**. The download includes Home Assistant's integration/version metadata and a small set of local health details: whether the entry is loaded, whether a snapshot is available, whether the last update succeeded, unavailable sections of the stored snapshot, the polling interval, and registered/disabled entity counts. It remains available when the account has failed to load.
 
 The integration builds its JSON content from an explicit allowlist. That content excludes credentials, tokens, cookies, IBA account identifiers and names, provider responses, flight history and exception messages. Downloading it does not contact IBA. Tests check the complete Home Assistant JSON response, including its surrounding metadata, for private test values.
 

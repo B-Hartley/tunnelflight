@@ -37,6 +37,7 @@ from .api import (
     InvalidResponse,
     TunnelflightError,
     WriteOutcomeUnknown,
+    unavailable_sections,
 )
 from .const import DOMAIN
 
@@ -220,20 +221,25 @@ async def _async_api_call[T](
     ) from None
 
 
-async def _async_refresh_entry(entry: TunnelflightConfigEntry) -> bool:
-    """Wait for a refresh and inspect its actual result, including retained data."""
+async def _async_refresh_entry(
+    entry: TunnelflightConfigEntry,
+) -> tuple[bool, list[str]]:
+    """Distinguish a complete refresh, unavailable sections and a failed poll."""
     if not _is_loaded(entry):
-        return False
+        return False, []
     coordinator = entry.runtime_data
     try:
         await coordinator.async_refresh()
     except HomeAssistantError, TunnelflightError:
-        return False
-    return (
-        _is_loaded(entry)
-        and entry.runtime_data is coordinator
-        and coordinator.last_update_success
-    )
+        return False, []
+    if (
+        not _is_loaded(entry)
+        or entry.runtime_data is not coordinator
+        or not coordinator.last_update_success
+    ):
+        return False, []
+    unavailable = unavailable_sections(coordinator.data)
+    return not unavailable, unavailable
 
 
 @callback
@@ -274,17 +280,29 @@ async def _async_log_flight_time(
             dt_util.as_utc(entry_date),
         ),
     )
-    refreshed = await _async_refresh_entry(entry)
+    refreshed, unavailable = await _async_refresh_entry(entry)
     message = f"Saved {call.data['time']} minutes to the selected IBA logbook."
-    if not refreshed:
+    if unavailable:
+        message += (
+            " The flight was saved and profile data refreshed, but some skills "
+            "data is unavailable. Do not submit the same flight again."
+        )
+    elif not refreshed:
         message += (
             " The flight was saved, but the account data could not be refreshed. "
             "Do not submit the same flight again; refresh the account data later."
         )
+    result: ServiceResponse = {
+        "success": True,
+        "refreshed": refreshed,
+        "config_entry_id": entry.entry_id,
+    }
+    if unavailable:
+        result["unavailable_sections"] = unavailable
     return _respond(
         hass,
         call,
-        {"success": True, "refreshed": refreshed, "config_entry_id": entry.entry_id},
+        result,
         "IBA flight time saved",
         message,
     )
@@ -373,19 +391,32 @@ async def _async_refresh_data(
         raise _validation_error("no_accounts", "Configure an IBA account first.")
     results = []
     for entry in entries:
-        success = _is_loaded(entry) and await _async_refresh_entry(entry)
-        results.append({"config_entry_id": entry.entry_id, "success": success})
+        success, unavailable = await _async_refresh_entry(entry)
+        result: ServiceResponse = {
+            "config_entry_id": entry.entry_id,
+            "success": success,
+        }
+        if unavailable:
+            result["unavailable_sections"] = unavailable
+        results.append(result)
     refreshed = sum(result["success"] for result in results)
     failed = len(results) - refreshed
-    if failed and not call.return_response:
+    incomplete = sum("unavailable_sections" in result for result in results)
+    if failed > incomplete and not call.return_response:
         raise HomeAssistantError(
-            f"Refreshed {refreshed} IBA account(s); {failed} account(s) could not be refreshed.",
+            f"Fully refreshed {refreshed} IBA account(s); {failed} account(s) had incomplete or failed refreshes.",
             translation_domain=DOMAIN,
             translation_key="refresh_failed",
             translation_placeholders={
                 "refreshed": str(refreshed),
                 "failed": str(failed),
             },
+        )
+    message = f"Refreshed {refreshed} IBA account(s)."
+    if incomplete:
+        message += (
+            f" {incomplete} account(s) refreshed profile data, but skills require "
+            "membership payment."
         )
     return _respond(
         hass,
@@ -397,7 +428,7 @@ async def _async_refresh_data(
             "accounts": results,
         },
         "IBA data refreshed",
-        f"Refreshed {refreshed} IBA account(s).",
+        message,
     )
 
 

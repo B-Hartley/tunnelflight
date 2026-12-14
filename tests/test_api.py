@@ -747,3 +747,79 @@ async def test_cancellation_propagates_without_a_retry(iba, make_api, write):
     assert len(iba.calls(LOGIN_PATH)) == 1
     assert len(iba.calls(PROFILE_PATH)) == (2 if write else 1)
     assert len(iba.calls(LOG_TIME_PATH)) == int(write)
+
+
+@pytest.mark.parametrize(
+    "unavailable", [(SKILLS_PATH,), (LOGBOOK_PATH,), (SKILLS_PATH, LOGBOOK_PATH)]
+)
+async def test_optional_422_preserves_profile_and_recovers(iba, make_api, unavailable):
+    """Only the rejected skills section is unavailable, never a fabricated zero."""
+    api = make_api()
+    before = await api.get_user_data()
+    assert before["dynamic_level"] == 0
+    assert before["skills_by_category"] == {}
+    for path in unavailable:
+        iba.overrides[("GET", path)] = reply(
+            {"message": "Payment required"}, status=422
+        )
+    data = await api.get_user_data()
+    assert data["total_flight_time_total_minutes"] == 214
+    assert data["payment_status"] == "active"
+    assert data["skills_levels_available"] == (SKILLS_PATH not in unavailable)
+    assert data["logbook_skills_available"] == (LOGBOOK_PATH not in unavailable)
+    assert data["dynamic_level"] == (None if SKILLS_PATH in unavailable else 0)
+    assert data["skills_by_category"] == (None if LOGBOOK_PATH in unavailable else {})
+    assert data["logbook_entries"] == (None if LOGBOOK_PATH in unavailable else [])
+    for path in unavailable:
+        del iba.overrides[("GET", path)]
+    assert await api.get_user_data() == before
+    assert len(iba.calls(LOGIN_PATH)) == 1
+
+
+async def test_profile_422_is_still_a_failure(iba, make_api):
+    iba.overrides[("GET", PROFILE_PATH)] = reply(
+        {"message": "Payment required"}, status=422
+    )
+    with pytest.raises(InvalidResponse):
+        await make_api().get_user_data()
+    assert not iba.calls(SKILLS_PATH)
+
+
+async def test_optional_422_is_account_specific(iba, make_api):
+    iba.overrides[("GET", SKILLS_PATH)] = reply(
+        {"message": "Payment required"}, status=422
+    )
+    alice, bob = await asyncio.gather(
+        make_api("alice").get_user_data(), make_api("bob").get_user_data()
+    )
+    assert alice["member_id"] == "123"
+    assert bob["member_id"] == "456"
+    assert alice["static_level"] is None
+    assert bob["static_level"] == 1
+
+
+async def test_write_422_is_not_confirmation(iba, make_api):
+    iba.overrides[("POST", LOG_TIME_PATH)] = reply({"success": True}, status=422)
+    with pytest.raises(WriteOutcomeUnknown):
+        await make_api().log_flight_time(248, 1)
+    assert len(iba.calls(LOG_TIME_PATH)) == 1
+
+
+@pytest.mark.parametrize("path", [SKILLS_PATH, LOGBOOK_PATH])
+@pytest.mark.parametrize(
+    "body", [{}, {"message": "Invalid member"}, {"message": "payment required"}]
+)
+async def test_other_422_responses_fail_closed(iba, make_api, path, body):
+    """Only the exact observed payment restriction is tolerated."""
+    iba.overrides[("GET", path)] = reply(body, status=422)
+    with pytest.raises(InvalidResponse):
+        await make_api().get_user_data()
+
+
+async def test_payment_required_write_is_not_confirmation(iba, make_api):
+    iba.overrides[("POST", LOG_TIME_PATH)] = reply(
+        {"message": "Payment required"}, status=422
+    )
+    with pytest.raises(WriteOutcomeUnknown):
+        await make_api().log_flight_time(248, 1)
+    assert len(iba.calls(LOG_TIME_PATH)) == 1
