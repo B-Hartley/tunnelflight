@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from homeassistant.const import CONF_NAME, CONF_USERNAME
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
@@ -45,8 +45,8 @@ def account_date(value: Any) -> date | None:
         return None
     try:
         if isinstance(value, datetime):
-            timestamp = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
-            return dt_util.as_local(timestamp).date()
+            aware = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+            return dt_util.as_local(aware).date()
         if isinstance(value, date):
             return value
         if isinstance(value, str):

@@ -1,3 +1,4 @@
+habluetooth==7.1.2
 # The community harness supports the oldest supported Home Assistant release.
 pytest-homeassistant-custom-component==0.13.375
 -r requirements-test-tools.txt

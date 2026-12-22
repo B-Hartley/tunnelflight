@@ -188,9 +188,7 @@ LEGACY_DESCRIPTIONS = (
             translation_key=f"{key}_legacy",
             entity_registry_enabled_default=False,
             value_fn=partial(_legacy_status, key),
-            attributes_fn=lambda data, status_key=key: status_attributes(
-                data, status_key
-            ),
+            attributes_fn=partial(status_attributes, key=key),
         )
         for key, name in (
             ("payment_status", "Payment status"),

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 — Unreleased
+
+- Check every integration module with strict mypy and pin Bluetooth test dependencies.
+- Preserve legacy aliases, account identity and service response formats.
+
 ## 1.5.0 — 2026-12-14
 
 ### Security and correctness

@@ -1,3 +1,5 @@
+habluetooth==7.2.1
 # Official test harness, pinned to the current supported Home Assistant release.
 pytest-homeassistant==2026.12.2
 -r requirements-test-tools.txt
+mypy==2.5.0

@@ -152,8 +152,8 @@ rules:
     status: exempt
     comment: The only mutable connection parameter is the password, handled by reauthentication; usernames identify separate accounts.
   repair-issues:
-    status: todo
-    comment: Reauthentication is supported; assess a user-facing migration repair before eventually removing legacy aliases.
+    status: exempt
+    comment: No pending user migration. Legacy aliases remain supported. Credential failures launch reauthentication and transient failures retry automatically.
   stale-devices:
     status: exempt
     comment: Exactly one device belongs to each user-managed account entry; entry removal handles its lifecycle.
@@ -165,5 +165,5 @@ rules:
     status: done
     comment: HA injects an isolated per-account ClientSession; the API never creates or closes its own transport.
   strict-typing:
-    status: todo
-    comment: Add a strict type-checking gate and replace remaining untyped provider payload dictionaries.
+    status: done
+    comment: Strict mypy checks every integration module against the pinned current HA test harness.

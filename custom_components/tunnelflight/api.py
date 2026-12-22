@@ -196,7 +196,9 @@ def _normalize_data(
     data["total_flight_time"] = f"{hours}:{minutes:02d}" if match else None
     data["total_flight_time_hours"] = hours
     data["total_flight_time_minutes"] = minutes
-    data["total_flight_time_total_minutes"] = hours * 60 + minutes if match else None
+    data["total_flight_time_total_minutes"] = (
+        hours * 60 + minutes if hours is not None and minutes is not None else None
+    )
 
     data["level1"] = skills.get("level1")
     data["level1_pending"] = _pending(skills.get("level1Pending"))
@@ -219,8 +221,12 @@ def _normalize_data(
         category = item.get("cat_name")
         name = item.get("skill_name")
         status = item.get("status")
-        if _has_error(item) or not all(
-            isinstance(value, str) and value for value in (category, name, status)
+        if (
+            _has_error(item)
+            or not isinstance(category, str)
+            or not all(
+                isinstance(value, str) and value for value in (category, name, status)
+            )
         ):
             raise InvalidResponse("IBA returned an invalid logbook skill")
         categories.setdefault(category, []).append(
@@ -312,7 +318,7 @@ class TunnelflightApi:
         data = response.data if isinstance(response.data, dict) else {}
         nested = data.get("data")
         nested = nested if isinstance(nested, dict) else {}
-        candidates = (
+        candidates: tuple[object, ...] = (
             data.get("token"),
             data.get("access_token"),
             nested.get("token"),
@@ -619,6 +625,7 @@ class TunnelflightApi:
             raise InvalidResponse("Flight time must be between 1 and 120 whole minutes")
         if not isinstance(comment, str):
             raise InvalidResponse("The flight comment must be text")
+        timestamp: float | None
         if entry_date is None:
             timestamp = datetime.now(UTC).timestamp()
         elif isinstance(entry_date, datetime):

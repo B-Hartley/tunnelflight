@@ -245,3 +245,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release changes and [audit tracker #24](htt
 ## License
 
 [MIT](LICENSE).
+
+### Platinum self-assessment
+
+See [the rule checklist](custom_components/tunnelflight/quality_scale.yaml) for evidence and exemptions. This is a maintainer assessment of a custom integration. For the strict typing check, install requirements-test.txt on Python 3.14 and run `python -m mypy` from the repository root. Legacy aliases remain supported. There is no pending migration requiring a repair.

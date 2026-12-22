@@ -8,7 +8,7 @@ from functools import partial
 from html import escape
 from typing import TYPE_CHECKING, Any, cast
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.auth.permissions.const import CAT_ENTITIES, POLICY_CONTROL
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntryState
@@ -29,6 +29,7 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonObjectType
 
 from .account import normalize_username
 from .api import (
@@ -64,7 +65,7 @@ def _whole_number(value: Any) -> int:
     return result
 
 
-ACCOUNT_FIELDS = {
+ACCOUNT_FIELDS: dict[object, object] = {
     vol.Optional(CONF_CONFIG_ENTRY_ID): cv.string,
     vol.Optional(CONF_USERNAME): cv.string,
 }
@@ -292,13 +293,13 @@ async def _async_log_flight_time(
             " The flight was saved, but the account data could not be refreshed. "
             "Do not submit the same flight again; refresh the account data later."
         )
-    result: ServiceResponse = {
+    result: JsonObjectType = {
         "success": True,
         "refreshed": refreshed,
         "config_entry_id": entry.entry_id,
     }
     if unavailable:
-        result["unavailable_sections"] = unavailable
+        result["unavailable_sections"] = [*unavailable]
     return _respond(
         hass,
         call,
@@ -321,7 +322,7 @@ async def _async_find_tunnels(
     tunnels = await _async_api_call(hass, entry, entry.runtime_data.api.get_tunnels())
     term = call.data.get("search_term", "").strip().casefold()
     country = call.data.get("country", "").strip().casefold()
-    results = []
+    results: list[JsonObjectType] = []
     for tunnel_id, tunnel in tunnels.items():
         title = str(tunnel.get("title") or "")
         city = str(tunnel.get("address_city") or "")
@@ -333,7 +334,7 @@ async def _async_find_tunnels(
         results.append(
             {"id": tunnel_id, "title": title, "country": location, "city": city}
         )
-    results.sort(key=lambda item: (item["title"].casefold(), item["id"]))
+    results.sort(key=lambda item: (str(item["title"]).casefold(), int(str(item["id"]))))
     rows = ["| ID | Tunnel | City | Country |", "|---|---|---|---|"]
     rows.extend(
         "| "
@@ -349,7 +350,7 @@ async def _async_find_tunnels(
     return _respond(
         hass,
         call,
-        {"tunnels": results, "count": len(results)},
+        {"tunnels": [*results], "count": len(results)},
         f"IBA tunnels: {len(results)} matches",
         message,
     )
@@ -372,7 +373,7 @@ async def _async_list_countries(
     return _respond(
         hass,
         call,
-        {"countries": countries, "count": len(countries)},
+        {"countries": [*countries], "count": len(countries)},
         f"IBA tunnel countries: {len(countries)}",
         "\n".join(f"- {_cell(country)}" for country in countries)
         or "No tunnel countries were returned.",
@@ -392,14 +393,14 @@ async def _async_refresh_data(
     results = []
     for entry in entries:
         success, unavailable = await _async_refresh_entry(entry)
-        result: ServiceResponse = {
+        result: JsonObjectType = {
             "config_entry_id": entry.entry_id,
             "success": success,
         }
         if unavailable:
-            result["unavailable_sections"] = unavailable
+            result["unavailable_sections"] = [*unavailable]
         results.append(result)
-    refreshed = sum(result["success"] for result in results)
+    refreshed = sum(bool(result["success"]) for result in results)
     failed = len(results) - refreshed
     incomplete = sum("unavailable_sections" in result for result in results)
     if failed > incomplete and not call.return_response:
@@ -425,7 +426,7 @@ async def _async_refresh_data(
             "success": failed == 0,
             "refreshed": refreshed,
             "failed": failed,
-            "accounts": results,
+            "accounts": [*results],
         },
         "IBA data refreshed",
         message,
