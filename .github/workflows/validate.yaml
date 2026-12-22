@@ -47,6 +47,9 @@ jobs:
           if version("homeassistant") != os.environ["EXPECTED_HA"]:
               raise SystemExit("Home Assistant does not match the test matrix")
           PY
+      - name: Strict typing on current Home Assistant
+        if: matrix.requirements == 'requirements-test.txt'
+        run: python -m mypy
       - name: Lint and format
         run: |
           ruff check .
