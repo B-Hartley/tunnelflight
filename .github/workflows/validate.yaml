@@ -24,7 +24,7 @@ jobs:
         include:
           - ha: "2026.10.4"
             requirements: requirements-test-minimum.txt
-          - ha: "2026.12.2"
+          - ha: "current"
             requirements: requirements-test.txt
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -44,7 +44,14 @@ jobs:
           python - <<'PY'
           from importlib.metadata import version
           import os
-          if version("homeassistant") != os.environ["EXPECTED_HA"]:
+          expected = os.environ["EXPECTED_HA"]
+          if expected == "current":
+              from pathlib import Path
+              pins = [line.split("==", 1)[1] for line in Path("requirements-test.txt").read_text().splitlines()
+                      if line.startswith("pytest-homeassistant==")]
+              expected, = pins
+          print(f"Expected Home Assistant {expected}, installed {version('homeassistant')}")
+          if version("homeassistant") != expected:
               raise SystemExit("Home Assistant does not match the test matrix")
           PY
       - name: Strict typing on current Home Assistant
