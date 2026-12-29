@@ -223,6 +223,8 @@ Use Python 3.14 and an isolated virtual environment:
 ```sh
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements-test.txt
+.venv/bin/python -m pip install "$(.venv/bin/python scripts/bluetooth_requirement.py)"
+.venv/bin/python -m pip check
 .venv/bin/pytest --cov --cov-report=term-missing --cov-report=json:coverage.json
 .venv/bin/python scripts/check_coverage.py
 .venv/bin/ruff check .
@@ -230,7 +232,7 @@ python -m venv .venv
 .venv/bin/bandit -q -r custom_components/tunnelflight
 ```
 
-For the minimum supported version, use a **separate** environment with `requirements-test-minimum.txt`. Current HA uses the official `pytest-homeassistant` package; the 2026.10.4 environment uses the earlier community harness. Do not install both harnesses in one environment.
+For the minimum supported version, use a **separate** environment with `requirements-test-minimum.txt`. Current HA uses the official `pytest-homeassistant` package; the 2026.10.4 environment uses the earlier community harness. Run the Bluetooth installation step for each environment. It reads the exact pin from that Home Assistant release and stops for manual review on a major upgrade. Do not install both harnesses in one environment.
 
 CI validates both Home Assistant versions, syntax, formatting, static security checks, HACS and hassfest. The coverage gate requires more than 95% combined statement and branch coverage in **each integration module**, and 100% for config flow and diagnostics; a new untested module fails the gate. Sockets are disabled by default; API tests allow loopback connections to local servers to reproduce credential and write-safety failures.
 

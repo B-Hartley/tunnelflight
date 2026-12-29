@@ -1,4 +1,4 @@
-habluetooth==7.2.1
+# Follow installation with scripts/bluetooth_requirement.py as shown in README.md.
 # Official test harness, pinned to the current supported Home Assistant release.
 pytest-homeassistant==2026.12.3
 -r requirements-test-tools.txt
